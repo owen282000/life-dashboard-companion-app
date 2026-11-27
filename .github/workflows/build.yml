@@ -94,6 +94,37 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
 
+  # The Play build (the `play` build type) is otherwise only built by hand for a release, so a
+  # mistake in PlayApplication, proguard-play.pro or src/play/AndroidManifest.xml would first
+  # show up then. This compiles it with R8 and lints it, unsigned: no secrets, nothing uploaded.
+  play:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # full history so Gradle can derive the version from git tags
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+      - name: Give the Gradle daemon more heap
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" >> ~/.gradle/gradle.properties
+
+      - name: Run Android Lint on the Play build
+        run: |
+          chmod +x gradlew
+          ./gradlew lintPlay
+      - name: Build the Play bundle, unsigned
+        run: ./gradlew bundlePlay
+
   # The sync path on a real Android runtime: Health Connect, the webhook receiver, the outbox,
   # Receive, WorkManager in test mode. Same script as locally (docs/building.md), on an
   # emulator named like the local AVD so the script's device check holds here too.
