@@ -63,15 +63,39 @@ class ScreenTimeSlotsPayloadTest {
     fun `the first sync sends the slots of all seven days, later ones of today and yesterday`() {
         val week = (0L..6L).map { day(today.minusDays(it), slot("2026-11-19T22:15:00Z", "com.whatsapp" to 60_000L)) }
 
-        assertEquals(today.minusDays(6), ScreenTimeSyncManager.slotsFrom(today, historySent = false))
-        val first = days(week, ScreenTimeSyncManager.slotsFrom(today, historySent = false))
+        assertEquals(today.minusDays(6), ScreenTimeSyncManager.slotsFrom(today, lastDelivered = null))
+        val first = days(week, ScreenTimeSyncManager.slotsFrom(today, lastDelivered = null))
         assertEquals(7, first.count { it.containsKey("slots") && it.containsKey("slot_minutes") })
 
-        assertEquals(today.minusDays(1), ScreenTimeSyncManager.slotsFrom(today, historySent = true))
-        val later = days(week, ScreenTimeSyncManager.slotsFrom(today, historySent = true))
-        assertEquals(listOf("2026-11-19", "2026-11-18"), later.filter { it.containsKey("slots") }.map { it.getValue("date").jsonPrimitive.content })
+        // An ordinary sync: the last one delivered today's slots, or yesterday's.
+        for (delivered in listOf(today, today.minusDays(1))) {
+            assertEquals(today.minusDays(1), ScreenTimeSyncManager.slotsFrom(today, delivered))
+        }
+        val later = days(week, ScreenTimeSyncManager.slotsFrom(today, today))
+        assertEquals(listOf("2026-11-19", "2026-11-18"), slotDates(later))
         assertFalse(later[2].containsKey("slot_minutes"))
         assertEquals(7, later.size)
+    }
+
+    private fun slotDates(days: List<JsonObject>) = days.filter { it.containsKey("slots") }.map { it.getValue("date").jsonPrimitive.content }
+
+    @Test
+    fun `after days without a delivery the slots go out from the last day that was delivered`() {
+        val week = (0L..6L).map { day(today.minusDays(it), slot("2026-11-19T22:15:00Z", "com.whatsapp" to 60_000L)) }
+
+        // A gap of four days: the day delivered last may not have been over then, so five days.
+        val fourDays = days(week, ScreenTimeSyncManager.slotsFrom(today, today.minusDays(4)))
+        assertEquals(listOf("2026-11-19", "2026-11-18", "2026-11-17", "2026-11-16", "2026-11-15"), slotDates(fourDays))
+
+        // A gap of ten days: no further back than the week a payload holds.
+        assertEquals(today.minusDays(6), ScreenTimeSyncManager.slotsFrom(today, today.minusDays(10)))
+        assertEquals(7, slotDates(days(week, ScreenTimeSyncManager.slotsFrom(today, today.minusDays(10)))).size)
+        assertEquals(7, slotDates(days(week, ScreenTimeSyncManager.slotsFrom(today, today.minusDays(6)))).size)
+    }
+
+    @Test
+    fun `a delivered day in the future, after the clock was set back, sends the usual two`() {
+        assertEquals(today.minusDays(1), ScreenTimeSyncManager.slotsFrom(today, today.plusDays(3)))
     }
 
     @Test

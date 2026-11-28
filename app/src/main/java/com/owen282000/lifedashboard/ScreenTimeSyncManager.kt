@@ -47,7 +47,7 @@ class ScreenTimeSyncManager(private val context: Context) {
                 getAppVersion(),
                 deviceName(),
                 appFilter = appFilter.mode,
-                slotsFrom = slotsFrom(screenTimeManager.logicalToday(), preferencesManager.isScreenTimeSlotHistorySent())
+                slotsFrom = slotsFrom(screenTimeManager.logicalToday(), preferencesManager.getScreenTimeSlotsDeliveredDay())
             )
             val prettyPayload = json.encodeToString(
                 kotlinx.serialization.json.JsonElement.serializer(),
@@ -137,9 +137,10 @@ class ScreenTimeSyncManager(private val context: Context) {
                 logType = LogType.SCREEN_TIME
             )
 
-            // The slots of the whole week go out until a payload that carried them was delivered:
-            // a queued week is replaced by the next one, so being queued is not enough.
-            val slotHistorySent = preferencesManager.isScreenTimeSlotHistorySent()
+            // Slots go out from the last day a delivered payload carried, so days without a
+            // delivery are not missing at the receiver. That day moves on a delivery only: a
+            // queued week is replaced by the next one, so being queued is not enough.
+            val slotsToday = screenTimeManager.logicalToday()
 
             // Taken only when there is a payload to post, from the counter Health Connect
             // payloads use, so the number goes up across everything this install sends.
@@ -149,7 +150,7 @@ class ScreenTimeSyncManager(private val context: Context) {
                 deviceName(),
                 sequence = preferencesManager.nextHealthSyncSequence(),
                 appFilter = appFilter.mode,
-                slotsFrom = slotsFrom(screenTimeManager.logicalToday(), slotHistorySent)
+                slotsFrom = slotsFrom(slotsToday, preferencesManager.getScreenTimeSlotsDeliveredDay())
             )
 
             // Write-ahead, as the health sync does (PendingSyncStore.writeAhead): the week is on
@@ -188,7 +189,7 @@ class ScreenTimeSyncManager(private val context: Context) {
                 return Result.success(ScreenTimeSyncResult.Queued(totalApps))
             }
 
-            if (!slotHistorySent) preferencesManager.setScreenTimeSlotHistorySent(true)
+            preferencesManager.setScreenTimeSlotsDeliveredDay(slotsToday)
 
             val outcome = postResult.getOrNull()
             return Result.success(
@@ -226,17 +227,25 @@ class ScreenTimeSyncManager(private val context: Context) {
     }
 
     companion object {
-        /** How many days carry their slots once the whole week was delivered: today and yesterday. */
+        /** How many days carry their slots when nothing was missed: today and yesterday. */
         const val SLOT_DAYS = 2
 
         /**
-         * The oldest day whose slots a payload carries. All seven days until a payload with
-         * them was delivered ([historySent]), so the first sync after an update and the one
-         * after Send history fill the week; after that today and yesterday, the days that can
-         * still change.
+         * The oldest day whose slots a payload carries. Always today and yesterday, the days
+         * that can still change. Further back as far as [lastDelivered], the newest day a
+         * delivered payload carried slots for: that day may not have been over then, and the
+         * days after it never went out. Never more than the week a payload holds, and the whole
+         * week when nothing was delivered yet (a first sync, or after Send history).
          */
-        internal fun slotsFrom(today: LocalDate, historySent: Boolean): LocalDate =
-            today.minusDays((if (historySent) SLOT_DAYS else ScreenTimeManager.LOOKBACK_DAYS) - 1L)
+        internal fun slotsFrom(today: LocalDate, lastDelivered: LocalDate?): LocalDate {
+            val oldest = today.minusDays(ScreenTimeManager.LOOKBACK_DAYS - 1L)
+            val usual = today.minusDays(SLOT_DAYS - 1L)
+            return when {
+                lastDelivered == null || lastDelivered.isBefore(oldest) -> oldest
+                lastDelivered.isBefore(usual) -> lastDelivered
+                else -> usual
+            }
+        }
 
         /** Minutes with one decimal: whole minutes would lose every short session. */
         private fun slotMinutes(ms: Long): Double = Math.round(ms / 6000.0) / 10.0

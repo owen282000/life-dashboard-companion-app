@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
-- Screen Time sends when the phone was in use, next to how long: each day in the payload can carry `slots`, the foreground time per quarter of an hour and per app, with `slot_minutes` for the length of a slot. Only quarters with use are sent, each with its start as an instant with the phone's offset and minutes with one decimal, so short use late in the evening is not lost. Today and yesterday go out on every sync, all seven days on the first sync after the update and on the first one after **Send history**. **Apps to send** applies here too: an app you leave out is in no slot. Receivers that don't know the new keys are not affected, and MQTT is unchanged. The format is in [webhook.md](docs/webhook.md#use-per-quarter-of-an-hour).
+- Screen Time sends when the phone was in use, next to how long: each day in the payload can carry `slots`, the foreground time per quarter of an hour and per app, with `slot_minutes` for the length of a slot. Only quarters with use are sent, each with its start as an instant with the phone's offset and minutes with one decimal, so short use late in the evening is not lost. Today and yesterday go out on every sync, all seven days on the first sync after the update and on the first one after **Send history**, and after days without a delivery every day since the last one that arrived, up to seven. **Apps to send** applies here too: an app you leave out is in no slot. Receivers that don't know the new keys are not affected, and MQTT is unchanged. The format is in [webhook.md](docs/webhook.md#use-per-quarter-of-an-hour).
 
 ### Fixed
 

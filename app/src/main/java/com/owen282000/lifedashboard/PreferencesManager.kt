@@ -9,7 +9,9 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeParseException
 
 class PreferencesManager(context: Context) {
 
@@ -222,7 +224,7 @@ class PreferencesManager(context: Context) {
         private const val KEY_SCREENTIME_USE_DAY_BOUNDARY = "screentime_use_day_boundary"
         private const val KEY_SCREENTIME_APP_FILTER_MODE = "screentime_app_filter_mode"
         private const val KEY_SCREENTIME_APP_FILTER_PACKAGES = "screentime_app_filter_packages"
-        private const val KEY_SCREENTIME_SLOT_HISTORY_SENT = "screentime_slot_history_sent"
+        private const val KEY_SCREENTIME_SLOTS_DELIVERED_DAY = "screentime_slots_delivered_day"
 
         // The webhook keys (addresses, headers, secrets, the destination lists) are in DestinationStore.
 
@@ -740,14 +742,21 @@ class PreferencesManager(context: Context) {
     }
 
     /**
-     * Whether a delivered Screen Time payload carried the slots of the whole week. False on an
-     * install that never sent them and after Send history, so the next payload carries all seven
-     * days; after that only today and yesterday go out (ScreenTimeSyncManager.slotsFrom).
+     * The newest day whose slots a delivered Screen Time payload carried, as Screen Time counts
+     * days. Null on an install that never delivered any and after Send history, so the next
+     * payload carries the whole week (ScreenTimeSyncManager.slotsFrom).
      */
-    fun isScreenTimeSlotHistorySent(): Boolean = prefs.getBoolean(KEY_SCREENTIME_SLOT_HISTORY_SENT, false)
+    fun getScreenTimeSlotsDeliveredDay(): LocalDate? =
+        prefs.getString(KEY_SCREENTIME_SLOTS_DELIVERED_DAY, null)?.let {
+            try {
+                LocalDate.parse(it)
+            } catch (e: DateTimeParseException) {
+                null
+            }
+        }
 
-    fun setScreenTimeSlotHistorySent(sent: Boolean) {
-        prefs.edit().putBoolean(KEY_SCREENTIME_SLOT_HISTORY_SENT, sent).apply()
+    fun setScreenTimeSlotsDeliveredDay(day: LocalDate?) {
+        prefs.edit().apply { if (day == null) remove(KEY_SCREENTIME_SLOTS_DELIVERED_DAY) else putString(KEY_SCREENTIME_SLOTS_DELIVERED_DAY, day.toString()) }.apply()
     }
 
     fun getScreenTimeDayBoundaryHour(): Int {

@@ -2300,7 +2300,7 @@
           },
           "slots": {
             "type": "array",
-            "description": "The day's foreground time per quarter of an hour, oldest first, only the quarters with use. Today and yesterday on every sync; all seven days until a payload with them was delivered, so on the first sync after the update to 1.35.0 and on the first one after Send history. An empty array means no use that day; a day without the key is not covered by this payload. Android 1.35.0 and later",
+            "description": "The day's foreground time per quarter of an hour, oldest first, only the quarters with use. Today and yesterday on every sync; after days without a delivered payload every day from the last one whose slots were delivered, at most seven; all seven on the first sync after the update to 1.35.0 and on the first one after Send history. An empty array means no use that day; a day without the key is not covered by this payload. Android 1.35.0 and later",
             "items": {
               "type": "object",
               "properties": {
