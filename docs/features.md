@@ -30,10 +30,11 @@ What the Life Dashboard app does, section by section. For setup and day-to-day u
 
 <a id="33-supported-data-types"></a>
 <a id="34-supported-data-types"></a>
+<a id="41-supported-data-types"></a>
 
 ## Health data
 
-The app reads 34 Health Connect data types. Each has its own switch and its own permission, so you share only what you choose. Every enabled type goes to your webhooks as individual records; 27 of them also become a sensor in Home Assistant through the integration, 25 over MQTT. The integration adds a last workout sensor and the workout minutes of today and yesterday (0.10.0 and newer), what you ate today (1.2.0 and newer), and the time per day of mindfulness sessions.
+The app reads 41 Health Connect data types. Each has its own switch and its own permission, so you share only what you choose. Every enabled type goes to your webhooks as individual records; 27 of them also become a sensor in Home Assistant through the integration, 31 over MQTT. The integration adds a last workout sensor and the workout minutes of today and yesterday (0.10.0 and newer), what you ate today (1.2.0 and newer), and the time per day of mindfulness sessions.
 
 | Category | Type | Sensor in Home Assistant |
 |---|---|---|
@@ -42,7 +43,14 @@ The app reads 34 Health Connect data types. Each has its own switch and its own 
 | Activity | Active calories | Today's total |
 | Activity | Total calories | Today's total |
 | Activity | Speed | Latest value, in m/s |
+| Activity | Floors climbed | Today's total, over MQTT |
+| Activity | Elevation gained | Today's total in meters, over MQTT |
+| Activity | Wheelchair pushes | Today's total, over MQTT |
+| Activity | Power | Latest value in W, over MQTT |
+| Activity | Cycling cadence | Latest value in rpm, over MQTT |
+| Activity | Step cadence | Latest value in steps per minute, over MQTT |
 | Activity | Exercise sessions, each with the active calories and distance its app recorded | Last workout, exercise today and yesterday (integration 0.10.0 and newer); time per day in the statistics |
+| Activity | Planned workouts, with their blocks and steps | No, records only |
 | Body | Weight | Latest value |
 | Body | Height | Latest value |
 | Body | Body temperature | Latest value |
@@ -110,7 +118,7 @@ There are two ways into Home Assistant. Use one, not both: with both you get two
 
 **The [Life Dashboard integration](https://github.com/owen282000/life-dashboard-ha)** is the recommended one. You install it from the Marketplace (HACS before Home Assistant 2026.11) and pair the phone by scanning a QR code. It receives the webhook directly, needs no broker, keeps every day in long-term statistics (a backfill and screen time included), and comes with an example dashboard. It is also the only way to [receive measurements](#receiving-from-home-assistant) on the phone.
 
-**MQTT with Home Assistant Discovery** suits a setup that already has a broker and only needs current values. Point the app at the broker, and sensors for 25 of the 34 types, plus screen time, appear under one device without any configuration in Home Assistant.
+**MQTT with Home Assistant Discovery** suits a setup that already has a broker and only needs current values. Point the app at the broker, and sensors for 31 of the 41 types, plus screen time, appear under one device without any configuration in Home Assistant.
 
 <img src="screenshots/mqtt.png" alt="The MQTT page in the app: the shared broker, the port, optional credentials, the base topic and the last publish" width="300" align="right">
 
@@ -118,10 +126,10 @@ There are two ways into Home Assistant. Use one, not both: with both you get two
 
 #### The sensors
 
-Both routes create the same sensors, each one the first time its type arrives, so you only get the types you sync. Grouped by key:
+Both routes create the same sensors, each one the first time its type arrives, so you only get the types you sync. The sensors for floors climbed, elevation gained, wheelchair pushes, power and the two cadences are over MQTT only for now. Grouped by key:
 
-- **Today's totals:** `steps_today`, `distance_today`, `active_calories_today`, `total_calories_today`, each with the day as a `date` attribute. `distance_today` is in km in the integration (1.0.0 and newer) and in meters over MQTT.
-- **Latest value:** `heart_rate`, `speed`, `resting_heart_rate`, `heart_rate_variability`, `sleep_duration`, `weight`, `height`, `blood_pressure_systolic`, `blood_pressure_diastolic`, `blood_glucose`, `oxygen_saturation`, `body_temperature`, `skin_temperature_delta`, `basal_body_temperature`, `respiratory_rate`, `hydration`, `body_fat`, `lean_body_mass`, `bone_mass`, `body_water_mass`, `basal_metabolic_rate`, `vo2_max`. Each carries `measured_at`, `source` (the app that wrote the record) and `uuid` (the record's ID) as attributes. In the integration, a type you send per time window under **Data resolution** shows the average of the newest window instead, with `sample_count`, `min`, `max` and `sources` as attributes. `sleep_duration` is in hours in the integration (1.0.0 and newer) and in minutes over MQTT.
+- **Today's totals:** `steps_today`, `distance_today`, `active_calories_today`, `total_calories_today`, `floors_climbed_today`, `elevation_gained_today` (meters) and `wheelchair_pushes_today`, each with the day as a `date` attribute. `distance_today` is in km in the integration (1.0.0 and newer) and in meters over MQTT.
+- **Latest value:** `heart_rate`, `speed`, `power`, `cycling_pedaling_cadence`, `steps_cadence`, `resting_heart_rate`, `heart_rate_variability`, `sleep_duration`, `weight`, `height`, `blood_pressure_systolic`, `blood_pressure_diastolic`, `blood_glucose`, `oxygen_saturation`, `body_temperature`, `skin_temperature_delta`, `basal_body_temperature`, `respiratory_rate`, `hydration`, `body_fat`, `lean_body_mass`, `bone_mass`, `body_water_mass`, `basal_metabolic_rate`, `vo2_max`. Each carries `measured_at`, `source` (the app that wrote the record) and `uuid` (the record's ID) as attributes. In the integration, a type you send per time window under **Data resolution** shows the average of the newest window instead, with `sample_count`, `min`, `max` and `sources` as attributes. `sleep_duration` is in hours in the integration (1.0.0 and newer) and in minutes over MQTT.
 - **Screen time:** `screen_time_today` and `screen_time_yesterday`, in hours in the integration (1.0.0 and newer) and in minutes over MQTT, with `date`, `app_count` and `top_apps` (the top five with their minutes) as attributes, and `screen_time_top_app`, today's most used app, with `package`, `minutes` and `date`. The integration adds a sensor per app, described [below](#what-only-the-integration-adds). The attributes are in minutes on both routes. With an app filter on, the sensors count the apps that are sent and `all_apps_minutes` holds the real total in minutes (in the integration, 0.8.0 or newer).
 
 Over MQTT the key is part of the topic (`<base>/<key>/state`), and the sensors sit on a device called Life Dashboard Companion. With the integration, they sit on a device with the **Name** you gave when you added the integration, and the entity ID is that name plus the key: "Pixel 8" gives `sensor.pixel_8_steps_today`. Three sensors have a different name in the integration:
@@ -132,7 +140,7 @@ Over MQTT the key is part of the topic (`<base>/<key>/state`), and the sensors s
 | `hydration` | `sensor.<phone>_last_drink` (**Last drink**) |
 | `screen_time_top_app` | `sensor.<phone>_most_used_app_today` (**Most used app today**) |
 
-The other nine types (exercise, nutrition, mindfulness and the six cycle tracking types) are events, not single values, so MQTT has no sensor for them. The integration has sensors for two of them: the last workout with the workout minutes of today and yesterday, and the calories, protein, carbs and fat eaten today. It also counts workouts and mindfulness sessions as time per day in its statistics. Single meals and cycle tracking entries reach only a webhook of your own, as records.
+The other ten types (exercise, planned workouts, nutrition, mindfulness and the six cycle tracking types) are events, not single values, so MQTT has no sensor for them. The integration has sensors for two of them: the last workout with the workout minutes of today and yesterday, and the calories, protein, carbs and fat eaten today. It also counts workouts and mindfulness sessions as time per day in its statistics. Single meals and cycle tracking entries reach only a webhook of your own, as records.
 
 #### What only the integration adds
 
@@ -300,11 +308,11 @@ Under **More > Backup and restore** on the **Health** tab you can export your we
 
 ## How this compares to Home Assistant's Companion app
 
-Home Assistant's [Companion app](https://companion.home-assistant.io/docs/core/sensors) ships Health Connect sensors of its own, so if you run Home Assistant you may wonder what this app adds. The Companion app gives you the latest value of 25 metrics inside Home Assistant; this app gives you every record of 34 types, wherever you want them. Checked against the Companion app's documentation and its release 2026.11.1 on November 6, 2026.
+Home Assistant's [Companion app](https://companion.home-assistant.io/docs/core/sensors) ships Health Connect sensors of its own, so if you run Home Assistant you may wonder what this app adds. The Companion app gives you the latest value of 25 metrics inside Home Assistant; this app gives you every record of 41 types, wherever you want them. Checked against the Companion app's documentation and its release 2026.11.1 on November 6, 2026.
 
 | | Home Assistant's Companion app | Life Dashboard |
 |---|---|---|
-| Health Connect coverage | 36 sensors from 25 types | 34 data types |
+| Health Connect coverage | 36 sensors from 25 types | 41 data types |
 | Sleep | Last session: duration, start and end, and minutes per stage (since 2026.11.1) | Every session with its stages |
 | Exercise sessions, nutrition, cycle tracking, mindfulness, skin temperature | Missing ([open issue](https://github.com/home-assistant/android/issues/4804)) | Supported |
 | Detail | Latest value or daily aggregate per sensor | Every record, with the source app and a stable ID, plus deduplicated daily totals |
