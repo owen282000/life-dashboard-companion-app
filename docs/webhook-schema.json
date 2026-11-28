@@ -2292,6 +2292,58 @@
               ],
               "additionalProperties": true
             }
+          },
+          "slot_minutes": {
+            "type": "integer",
+            "const": 15,
+            "description": "The length of a slot in minutes. Present on every day that carries slots. Android 1.35.0 and later"
+          },
+          "slots": {
+            "type": "array",
+            "description": "The day's foreground time per quarter of an hour, oldest first, only the quarters with use. Today and yesterday on every sync; after days without a delivered payload every day from the last one whose slots were delivered, at most seven; all seven on the first sync after the update to 1.35.0 and on the first one after Send history. An empty array means no use that day; a day without the key is not covered by this payload. Android 1.35.0 and later",
+            "items": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "The start of the quarter as an instant with the phone's UTC offset at that moment, such as 2026-11-19T23:15:00+01:00"
+                },
+                "minutes": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 15,
+                  "description": "Foreground minutes in the quarter with one decimal, every app counted, including apps an app filter leaves out and apps with a minute or less that day"
+                },
+                "apps": {
+                  "type": "array",
+                  "description": "The apps of the quarter, most used first; with an app filter on, only the apps the filter lets through, so it can be empty. An app with a minute or less that day is here although the day's apps array leaves it out",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "package": {
+                        "type": "string"
+                      },
+                      "minutes": {
+                        "type": "number",
+                        "description": "Foreground minutes in the quarter, one decimal"
+                      }
+                    },
+                    "required": [
+                      "package",
+                      "minutes"
+                    ],
+                    "additionalProperties": true
+                  }
+                }
+              },
+              "required": [
+                "start",
+                "minutes",
+                "apps"
+              ],
+              "additionalProperties": true
+            }
           }
         },
         "required": [
@@ -2299,7 +2351,7 @@
         ],
         "additionalProperties": true
       },
-      "description": "Screen Time payloads only: the last 7 days, one entry per day. Store per date and apply a day only from a payload with a higher sequence than the one that last wrote it."
+      "description": "Screen Time payloads only: the last 7 days, one entry per day. Store per date and apply a day only from a payload with a higher sequence than the one that last wrote it. From 1.35.0 some days also carry slots, the use per quarter of an hour."
     },
     "daily_totals": {
       "type": "array",
