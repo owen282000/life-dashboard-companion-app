@@ -59,6 +59,9 @@
 
     <!-- Network Permission -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Whether the phone has a network at all, so a sync in airplane mode does not count
+         towards the failure notification (SyncFailureNotifier). WorkManager declares it too. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Sync failure notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

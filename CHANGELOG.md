@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A phone without a network, in airplane mode or with Wi-Fi and mobile data off, got the notification that syncs keep failing after a few scheduled syncs, while the webhook was fine. A sync that cannot go out because there is no network no longer counts towards that notification. Its data still waits in the outbox and goes out with the next sync on a network, and the dashboard still shows that the sync did not go out. Without a network because Data Saver blocks the app in the background, it still counts, since that only changes in the app's settings.
+
 ## [1.34.0] - 2026-11-25
 
 ### Added

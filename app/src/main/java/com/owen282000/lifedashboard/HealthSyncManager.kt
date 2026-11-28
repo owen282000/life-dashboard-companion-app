@@ -494,7 +494,8 @@ class HealthSyncManager(
                     // Nothing was read because nothing could be; a run of these is an outage
                     // like an unreachable webhook, and the failure notifier treats it as one.
                     SyncFailureNotifier.recordResult(
-                        context, LogType.HEALTH_CONNECT, false, context.getString(R.string.sync_failing_health_connect_silent)
+                        context, LogType.HEALTH_CONNECT, false, context.getString(R.string.sync_failing_health_connect_silent),
+                        needsNetwork = false
                     )
                     return Result.failure(Exception("Health Connect did not answer for any data type; the next sync tries again"))
                 }

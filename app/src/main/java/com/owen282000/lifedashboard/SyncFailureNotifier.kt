@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
@@ -42,10 +43,17 @@ object SyncFailureNotifier {
      * threshold (and every multiple of it) is reached. A success clears the streak
      * and any delivered notification for that category. [lastError] ends the notification
      * text when set, see [FailureReason]; it never decides what counts as a failure.
+     *
+     * A failed delivery while the phone has no network ([isOffline]) leaves the streak as it
+     * is: in airplane mode or a night without Wi-Fi every run fails, and the webhook is not to
+     * blame. The payload waits in the outbox all the same. [needsNetwork] is false for a
+     * failure that has nothing to do with the network, which always counts.
      */
-    fun recordResult(context: Context, logType: LogType, success: Boolean, lastError: String? = null) {
+    fun recordResult(context: Context, logType: LogType, success: Boolean, lastError: String? = null, needsNetwork: Boolean = true) {
         val prefs = prefs(context)
         val key = KEY_STREAK_PREFIX + logType.name
+
+        if (!success && needsNetwork && isOffline(context)) return
 
         if (success) {
             if (prefs.getInt(key, 0) > 0) {
@@ -84,6 +92,17 @@ object SyncFailureNotifier {
     }
 
     private fun notificationId(logType: LogType) = NOTIFICATION_ID + logType.ordinal
+
+    /**
+     * No network for this app: airplane mode, Wi-Fi and mobile data off, or Android holding
+     * the app's network back for a moment. Data Saver blocking the app is the one block that
+     * does count, since only the user can lift it and every background sync fails until then.
+     */
+    private fun isOffline(context: Context): Boolean {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        if (connectivity.activeNetwork != null) return false
+        return connectivity.restrictBackgroundStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+    }
 
     /**
      * The reason a failed delivery's notification ends with. A header that cannot be sent is

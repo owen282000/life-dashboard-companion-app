@@ -30,9 +30,10 @@ git config core.hooksPath .githooks
    git push origin 1.23.0
    ```
 
-4. Build the Play bundle from the tag, with the signing variables from [KEYSTORE_SETUP.md](KEYSTORE_SETUP.md#local-signed-build-optional) set, and upload it to Google Play (see [The Play build](#the-play-build)):
+4. Build the Play bundle from the tag, with the signing variables from [KEYSTORE_SETUP.md](KEYSTORE_SETUP.md#local-signed-build-optional) set, and upload it to Google Play (see [The Play build](#the-play-build)). Build it from a clean tree: on a tag the version name is the tag even when files have changed (F-Droid's builder changes the tree, see `app/build.gradle.kts`), so a bundle with local changes would carry the release's version without being the release.
 
    ```bash
+   git status --short   # prints nothing
    ./gradlew bundlePlay
    ```
 

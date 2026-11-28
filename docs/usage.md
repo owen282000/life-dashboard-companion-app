@@ -194,7 +194,7 @@ The app can tell you when syncs keep failing, so a problem doesn't go unnoticed 
 
 The app posts these on its **Sync failures** notification channel:
 
-- **Health Connect sync is failing** (or **Screen Time sync is failing**): that many syncs in a row failed. The text ends with the last error.
+- **Health Connect sync is failing** (or **Screen Time sync is failing**): that many syncs in a row failed. The text ends with the last error. A sync while the phone has no network at all, such as in airplane mode, doesn't count.
 - **Not every destination gets your Health Connect data** (or Screen Time data): one webhook missed that many syncs in a row while another webhook accepted them. The app doesn't queue those syncs again for the address that missed them. The notification names that address.
 - **Measurements from Home Assistant are not reaching Health Connect**: [Receive](#receiving-measurements-from-home-assistant) failed that many rounds in a row.
 - **Health Connect data was lost** (or Screen Time data): the phone keeps undelivered syncs in an outbox for a later try, and some had to be dropped from it before your server took them. Their records are gone. This one comes at once, even with **Notify after failed syncs** off.
