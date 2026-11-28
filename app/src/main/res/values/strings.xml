@@ -209,6 +209,12 @@
     <string name="data_type_heart_rate">Heart Rate</string>
     <string name="data_type_distance">Distance</string>
     <string name="data_type_speed">Speed</string>
+    <string name="data_type_floors_climbed">Floors Climbed</string>
+    <string name="data_type_elevation_gained">Elevation Gained</string>
+    <string name="data_type_wheelchair_pushes">Wheelchair Pushes</string>
+    <string name="data_type_power">Power</string>
+    <string name="data_type_cycling_pedaling_cadence">Cycling Cadence</string>
+    <string name="data_type_steps_cadence">Step Cadence</string>
     <string name="data_type_active_calories">Active Calories</string>
     <string name="data_type_total_calories">Total Calories</string>
     <string name="data_type_weight">Weight</string>
@@ -220,6 +226,7 @@
     <string name="data_type_respiratory_rate">Respiratory Rate</string>
     <string name="data_type_resting_heart_rate">Resting Heart Rate</string>
     <string name="data_type_exercise">Exercise Sessions</string>
+    <string name="data_type_planned_exercise">Planned Workouts</string>
     <string name="data_type_hydration">Hydration</string>
     <string name="data_type_nutrition">Nutrition</string>
     <string name="data_type_mindfulness">Mindfulness</string>
@@ -389,7 +396,7 @@
     <string name="onboarding_skip">Skip setup</string>
     <string name="onboarding_skip_destination">I will set this up later</string>
     <string name="onboarding_step_of">Step %1$d of %2$d</string>
-    <string name="onboarding_summary_all">all 34</string>
+    <string name="onboarding_summary_all">all 41</string>
     <string name="onboarding_summary_essentials">8 essentials</string>
     <string name="onboarding_summary_later">none yet</string>
     <string name="onboarding_summary_none">not yet</string>
@@ -397,7 +404,7 @@
     <string name="onboarding_summary_types">Data types</string>
     <string name="onboarding_task_health">Grant Health Connect permissions</string>
     <string name="onboarding_task_screen">Allow usage access for screen time</string>
-    <string name="onboarding_types_all">All 34 data types</string>
+    <string name="onboarding_types_all">All 41 data types</string>
     <string name="onboarding_types_all_desc">Everything Health Connect offers, from steps to cycle tracking</string>
     <string name="onboarding_types_essentials">The essentials</string>
     <string name="onboarding_types_essentials_desc">Steps, sleep, heart rate, distance, calories and weight</string>

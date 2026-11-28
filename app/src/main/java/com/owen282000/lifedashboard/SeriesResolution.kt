@@ -67,12 +67,18 @@ enum class ResolutionFamily {
             HealthDataType.OXYGEN_SATURATION,
             HealthDataType.RESPIRATORY_RATE,
             HealthDataType.SKIN_TEMPERATURE,
-            HealthDataType.SPEED -> SAMPLED
+            HealthDataType.SPEED,
+            HealthDataType.POWER,
+            HealthDataType.CYCLING_PEDALING_CADENCE,
+            HealthDataType.STEPS_CADENCE -> SAMPLED
 
             HealthDataType.STEPS,
             HealthDataType.DISTANCE,
             HealthDataType.ACTIVE_CALORIES,
-            HealthDataType.TOTAL_CALORIES -> ACCUMULATED
+            HealthDataType.TOTAL_CALORIES,
+            HealthDataType.FLOORS_CLIMBED,
+            HealthDataType.ELEVATION_GAINED,
+            HealthDataType.WHEELCHAIR_PUSHES -> ACCUMULATED
 
             else -> null
         }

@@ -231,7 +231,12 @@ class SaveModelTest {
         val ops = FakeHealthOps(granted = setOf(readSteps, readWeight))
         val vm = HealthConnectViewModel(settings, ops)
         vm.refreshPermissions()
-        assertEquals("a fresh install takes what it may read", setOf(HealthDataType.STEPS, HealthDataType.WEIGHT), settings.health.enabledTypes)
+        // Steps cadence reads with the steps permission, so it comes along with it.
+        assertEquals(
+            "a fresh install takes what it may read",
+            setOf(HealthDataType.STEPS, HealthDataType.STEPS_CADENCE, HealthDataType.WEIGHT),
+            settings.health.enabledTypes
+        )
 
         vm.applyTypes(emptySet())
         vm.refreshPermissions()
@@ -247,6 +252,7 @@ class SaveModelTest {
         val vm = HealthConnectViewModel(settings, FakeHealthOps(granted = setOf(readSteps)))
         vm.refreshPermissions()
         vm.toggleType(HealthDataType.STEPS, false)
+        vm.toggleType(HealthDataType.STEPS_CADENCE, false)
         vm.refreshPermissions()
         assertTrue(settings.health.enabledTypes.isEmpty())
     }
@@ -277,7 +283,7 @@ class SaveModelTest {
         ops.granted = setOf(readSteps, readWeight)
         vm.refreshPermissions()
 
-        assertEquals(setOf(HealthDataType.STEPS, HealthDataType.WEIGHT), settings.health.enabledTypes)
+        assertEquals(setOf(HealthDataType.STEPS, HealthDataType.STEPS_CADENCE, HealthDataType.WEIGHT), settings.health.enabledTypes)
     }
 
     // ==================== Shortcuts ====================

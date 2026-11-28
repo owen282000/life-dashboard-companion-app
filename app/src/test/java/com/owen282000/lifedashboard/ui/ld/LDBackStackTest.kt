@@ -122,7 +122,7 @@ class LDBackStackTest {
     }
 
     @Test
-    fun `the categories cover the 34 types once each`() {
+    fun `the categories cover the 41 types once each`() {
         val listed = LDTypeCategory.entries.flatMap { it.types }
         assertEquals(HealthDataType.entries.size, listed.size)
         assertEquals(HealthDataType.entries.toSet(), listed.toSet())

@@ -261,7 +261,8 @@ class HealthConnectViewModelTest {
         val vm = vm(ops = FakeHealthOps(granted = setOf("android.permission.health.READ_STEPS")))
         vm.refreshPermissions()
         assertEquals(true, vm.state.value.hasPermissions)
-        assertEquals(setOf(HealthDataType.STEPS), vm.state.value.saved.enabledTypes)
+        // One permission can cover two types: steps cadence reads with the steps permission.
+        assertEquals(setOf(HealthDataType.STEPS, HealthDataType.STEPS_CADENCE), vm.state.value.saved.enabledTypes)
     }
 
     @Test

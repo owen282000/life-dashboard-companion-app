@@ -460,7 +460,12 @@ class ConfigBackupTest {
         // When this fails, a type was added on either side: check HealthDataType.swift in the
         // iOS repo and update ConfigBackupManager.IPHONE_DATA_TYPES.
         assertEquals(
-            setOf(HealthDataType.BONE_MASS, HealthDataType.BODY_WATER_MASS, HealthDataType.BASAL_METABOLIC_RATE, HealthDataType.SKIN_TEMPERATURE, HealthDataType.SPEED),
+            setOf(
+                HealthDataType.BONE_MASS, HealthDataType.BODY_WATER_MASS, HealthDataType.BASAL_METABOLIC_RATE,
+                HealthDataType.SKIN_TEMPERATURE, HealthDataType.SPEED, HealthDataType.FLOORS_CLIMBED,
+                HealthDataType.ELEVATION_GAINED, HealthDataType.WHEELCHAIR_PUSHES, HealthDataType.POWER,
+                HealthDataType.CYCLING_PEDALING_CADENCE, HealthDataType.STEPS_CADENCE, HealthDataType.PLANNED_EXERCISE
+            ),
             HealthDataType.entries.toSet() - ConfigBackupManager.IPHONE_DATA_TYPES
         )
     }

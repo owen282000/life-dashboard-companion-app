@@ -205,6 +205,16 @@ object MqttSupport {
                 sensors += MqttSensor("total_calories_today", "Total Calories Today", String.format(java.util.Locale.ROOT, "%.0f", it),
                     "kcal", null, dayAttrs, "total_increasing")
             }
+            today.floorsClimbed?.let {
+                sensors += MqttSensor("floors_climbed_today", "Floors Climbed Today", num(it), "floors", null, dayAttrs, "total_increasing")
+            }
+            today.elevationGainedMeters?.let {
+                sensors += MqttSensor("elevation_gained_today", "Elevation Gained Today", String.format(java.util.Locale.ROOT, "%.0f", it),
+                    "m", "distance", dayAttrs, "total_increasing")
+            }
+            today.wheelchairPushes?.let {
+                sensors += MqttSensor("wheelchair_pushes_today", "Wheelchair Pushes Today", it.toString(), "pushes", null, dayAttrs, "total_increasing")
+            }
         }
 
         fun <T> latest(records: List<T>, timeOf: (T) -> Instant): T? = records.maxByOrNull(timeOf)
@@ -222,6 +232,18 @@ object MqttSupport {
         latest(data.speed) { it.time }?.let {
             sensors += MqttSensor("speed", "Speed", num(it.metersPerSecond, 2),
                 "m/s", "speed", attrs(it.time, it.source, it.uuid))
+        }
+        latest(data.power) { it.time }?.let {
+            sensors += MqttSensor("power", "Power", num(it.watts, 0),
+                "W", "power", attrs(it.time, it.source, it.uuid))
+        }
+        latest(data.cyclingPedalingCadence) { it.time }?.let {
+            sensors += MqttSensor("cycling_pedaling_cadence", "Cycling Cadence", num(it.rpm, 0),
+                "rpm", null, attrs(it.time, it.source, it.uuid))
+        }
+        latest(data.stepsCadence) { it.time }?.let {
+            sensors += MqttSensor("steps_cadence", "Steps Cadence", num(it.stepsPerMinute, 0),
+                "steps/min", null, attrs(it.time, it.source, it.uuid))
         }
         latest(data.restingHeartRate) { it.time }?.let {
             sensors += MqttSensor("resting_heart_rate", "Resting Heart Rate", it.bpm.toString(),

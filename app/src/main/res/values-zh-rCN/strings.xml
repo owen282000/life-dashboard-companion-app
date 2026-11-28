@@ -196,6 +196,12 @@
     <string name="data_type_heart_rate">心率</string>
     <string name="data_type_distance">距离</string>
     <string name="data_type_speed">速度</string>
+    <string name="data_type_floors_climbed">爬楼层数</string>
+    <string name="data_type_elevation_gained">累计爬升</string>
+    <string name="data_type_wheelchair_pushes">轮椅推动次数</string>
+    <string name="data_type_power">功率</string>
+    <string name="data_type_cycling_pedaling_cadence">骑行踏频</string>
+    <string name="data_type_steps_cadence">步频</string>
     <string name="data_type_active_calories">运动消耗的卡路里</string>
     <string name="data_type_total_calories">消耗的总卡路里</string>
     <string name="data_type_weight">体重</string>
@@ -207,6 +213,7 @@
     <string name="data_type_respiratory_rate">呼吸频率</string>
     <string name="data_type_resting_heart_rate">静息心率</string>
     <string name="data_type_exercise">锻炼</string>
+    <string name="data_type_planned_exercise">计划的锻炼</string>
     <string name="data_type_hydration">饮水量</string>
     <string name="data_type_nutrition">营养</string>
     <string name="data_type_mindfulness">正念</string>
@@ -368,7 +375,7 @@
     <string name="onboarding_skip">跳过设置</string>
     <string name="onboarding_skip_destination">稍后再设置</string>
     <string name="onboarding_step_of">第 %1$d 步，共 %2$d 步</string>
-    <string name="onboarding_summary_all">全部 34 种</string>
+    <string name="onboarding_summary_all">全部 41 种</string>
     <string name="onboarding_summary_essentials">8 种基本类型</string>
     <string name="onboarding_summary_later">暂无</string>
     <string name="onboarding_summary_none">尚未设置</string>
@@ -376,7 +383,7 @@
     <string name="onboarding_summary_types">数据类型</string>
     <string name="onboarding_task_health">授予“健康数据共享”权限</string>
     <string name="onboarding_task_screen">为屏幕使用时间开启使用情况访问权限</string>
-    <string name="onboarding_types_all">全部 34 种数据类型</string>
+    <string name="onboarding_types_all">全部 41 种数据类型</string>
     <string name="onboarding_types_all_desc">“健康数据共享”提供的所有数据，从步数到经期跟踪</string>
     <string name="onboarding_types_essentials">基本类型</string>
     <string name="onboarding_types_essentials_desc">步数、睡眠、心率、距离、卡路里和体重</string>

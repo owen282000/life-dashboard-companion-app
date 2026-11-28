@@ -16,9 +16,13 @@ import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Percentage
 import androidx.health.connect.client.units.Pressure
+import com.owen282000.lifedashboard.ActivityMetricsSupport.toElevationGainedData
+import com.owen282000.lifedashboard.ActivityMetricsSupport.toFloorsClimbedData
+import com.owen282000.lifedashboard.ActivityMetricsSupport.toWheelchairPushesData
 import com.owen282000.lifedashboard.ExerciseSupport.toAggregateRequest
 import com.owen282000.lifedashboard.ExerciseSupport.toExerciseData
 import com.owen282000.lifedashboard.NutritionSupport.toNutritionData
+import com.owen282000.lifedashboard.PlannedExerciseSupport.toPlannedExerciseData
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
@@ -195,6 +199,20 @@ class HealthConnectManager(
                 readType(HealthDataType.CERVICAL_MUCUS) { readCervicalMucusData(startOf(HealthDataType.CERVICAL_MUCUS), endTime, lastSyncTimestamps[HealthDataType.CERVICAL_MUCUS]) } else emptyList()
             val sexualActivityData = if (HealthDataType.SEXUAL_ACTIVITY in enabledTypes)
                 readType(HealthDataType.SEXUAL_ACTIVITY) { readSexualActivityData(startOf(HealthDataType.SEXUAL_ACTIVITY), endTime, lastSyncTimestamps[HealthDataType.SEXUAL_ACTIVITY]) } else emptyList()
+            val floorsClimbedData = if (HealthDataType.FLOORS_CLIMBED in enabledTypes)
+                readType(HealthDataType.FLOORS_CLIMBED) { readFloorsClimbedData(startOf(HealthDataType.FLOORS_CLIMBED), endOf(HealthDataType.FLOORS_CLIMBED), lastSyncTimestamps[HealthDataType.FLOORS_CLIMBED]) } else emptyList()
+            val elevationGainedData = if (HealthDataType.ELEVATION_GAINED in enabledTypes)
+                readType(HealthDataType.ELEVATION_GAINED) { readElevationGainedData(startOf(HealthDataType.ELEVATION_GAINED), endOf(HealthDataType.ELEVATION_GAINED), lastSyncTimestamps[HealthDataType.ELEVATION_GAINED]) } else emptyList()
+            val wheelchairPushesData = if (HealthDataType.WHEELCHAIR_PUSHES in enabledTypes)
+                readType(HealthDataType.WHEELCHAIR_PUSHES) { readWheelchairPushesData(startOf(HealthDataType.WHEELCHAIR_PUSHES), endOf(HealthDataType.WHEELCHAIR_PUSHES), lastSyncTimestamps[HealthDataType.WHEELCHAIR_PUSHES]) } else emptyList()
+            val powerData = if (HealthDataType.POWER in enabledTypes)
+                readType(HealthDataType.POWER) { readPowerData(startOf(HealthDataType.POWER), endOf(HealthDataType.POWER), lastSyncTimestamps[HealthDataType.POWER]) } else emptyList()
+            val cyclingPedalingCadenceData = if (HealthDataType.CYCLING_PEDALING_CADENCE in enabledTypes)
+                readType(HealthDataType.CYCLING_PEDALING_CADENCE) { readCyclingPedalingCadenceData(startOf(HealthDataType.CYCLING_PEDALING_CADENCE), endOf(HealthDataType.CYCLING_PEDALING_CADENCE), lastSyncTimestamps[HealthDataType.CYCLING_PEDALING_CADENCE]) } else emptyList()
+            val stepsCadenceData = if (HealthDataType.STEPS_CADENCE in enabledTypes)
+                readType(HealthDataType.STEPS_CADENCE) { readStepsCadenceData(startOf(HealthDataType.STEPS_CADENCE), endOf(HealthDataType.STEPS_CADENCE), lastSyncTimestamps[HealthDataType.STEPS_CADENCE]) } else emptyList()
+            val plannedExerciseData = if (HealthDataType.PLANNED_EXERCISE in enabledTypes)
+                readType(HealthDataType.PLANNED_EXERCISE) { readPlannedExerciseData(startOf(HealthDataType.PLANNED_EXERCISE), endTime, lastSyncTimestamps[HealthDataType.PLANNED_EXERCISE]) } else emptyList()
 
             // Ensure every enabled type has a diagnostics entry (even if it read 0 records or
             // its permission is missing) and enrich each with permission + lastSync info.
@@ -254,6 +272,13 @@ class HealthConnectManager(
                 ovulationTest = ovulationTestData,
                 cervicalMucus = cervicalMucusData,
                 sexualActivity = sexualActivityData,
+                floorsClimbed = floorsClimbedData,
+                elevationGained = elevationGainedData,
+                wheelchairPushes = wheelchairPushesData,
+                power = powerData,
+                cyclingPedalingCadence = cyclingPedalingCadenceData,
+                stepsCadence = stepsCadenceData,
+                plannedExercise = plannedExerciseData,
                 diagnostics = diagnostics.toMap(),
                 watermarks = watermarks.toMap(),
                 cappedTypes = cappedTypes.toSet(),
@@ -535,6 +560,15 @@ class HealthConnectManager(
             },
             totalCalories = of(HealthDataType.TOTAL_CALORIES, TotalCaloriesData::startTime) { r: TotalCaloriesBurnedRecord ->
                 listOf(TotalCaloriesData(r.energy.inKilocalories, r.startTime, r.endTime, r.metadata.dataOrigin.packageName))
+            },
+            floorsClimbed = of(HealthDataType.FLOORS_CLIMBED, FloorsClimbedData::startTime) { r: FloorsClimbedRecord ->
+                listOf(FloorsClimbedData(r.floors, r.startTime, r.endTime, r.metadata.dataOrigin.packageName))
+            },
+            elevationGained = of(HealthDataType.ELEVATION_GAINED, ElevationGainedData::startTime) { r: ElevationGainedRecord ->
+                listOf(ElevationGainedData(r.elevation.inMeters, r.startTime, r.endTime, r.metadata.dataOrigin.packageName))
+            },
+            wheelchairPushes = of(HealthDataType.WHEELCHAIR_PUSHES, WheelchairPushesData::startTime) { r: WheelchairPushesRecord ->
+                listOf(WheelchairPushesData(r.count, r.startTime, r.endTime, r.metadata.dataOrigin.packageName))
             }
         )
     }
@@ -577,6 +611,9 @@ class HealthConnectManager(
             if (HealthDataType.DISTANCE in enabledTypes) add(DistanceRecord.DISTANCE_TOTAL)
             if (HealthDataType.ACTIVE_CALORIES in enabledTypes) add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
             if (HealthDataType.TOTAL_CALORIES in enabledTypes) add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
+            if (HealthDataType.FLOORS_CLIMBED in enabledTypes) add(FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL)
+            if (HealthDataType.ELEVATION_GAINED in enabledTypes) add(ElevationGainedRecord.ELEVATION_GAINED_TOTAL)
+            if (HealthDataType.WHEELCHAIR_PUSHES in enabledTypes) add(WheelchairPushesRecord.COUNT_TOTAL)
         }
         if (metrics.isEmpty() || !start.isBefore(end)) return emptyList()
         val (from, to) = WholeDays.of(start, end)
@@ -599,9 +636,12 @@ class HealthConnectManager(
                     steps = bucket.result[StepsRecord.COUNT_TOTAL],
                     distanceMeters = bucket.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters,
                     activeCalories = bucket.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories,
-                    totalCalories = bucket.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories
+                    totalCalories = bucket.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories,
+                    floorsClimbed = bucket.result[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL],
+                    elevationGainedMeters = bucket.result[ElevationGainedRecord.ELEVATION_GAINED_TOTAL]?.inMeters,
+                    wheelchairPushes = bucket.result[WheelchairPushesRecord.COUNT_TOTAL]
                 )
-            }.filter { it.steps != null || it.distanceMeters != null || it.activeCalories != null || it.totalCalories != null }
+            }.filterNot { it.isEmpty }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1121,6 +1161,13 @@ class HealthConnectManager(
         is SleepSessionRecord -> record.startTime
         is HeartRateRecord -> record.startTime
         is SpeedRecord -> record.startTime
+        is FloorsClimbedRecord -> record.startTime
+        is ElevationGainedRecord -> record.startTime
+        is WheelchairPushesRecord -> record.startTime
+        is PowerRecord -> record.startTime
+        is CyclingPedalingCadenceRecord -> record.startTime
+        is StepsCadenceRecord -> record.startTime
+        is PlannedExerciseSessionRecord -> record.startTime
         is DistanceRecord -> record.startTime
         is ActiveCaloriesBurnedRecord -> record.startTime
         is TotalCaloriesBurnedRecord -> record.startTime
@@ -1369,6 +1416,91 @@ class HealthConnectManager(
             }
         } catch (e: Exception) {
             recordDiag(type = HealthDataType.SPEED, error = e.message ?: e.javaClass.simpleName)
+            throw e
+        }
+    }
+
+    private suspend fun readFloorsClimbedData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<FloorsClimbedData> =
+        readFiltered(HealthDataType.FLOORS_CLIMBED, FloorsClimbedRecord::class, startTime, endTime, lastSync, { it.startTime }) { it.endTime }
+            .map { it.toFloorsClimbedData() }
+
+    private suspend fun readElevationGainedData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<ElevationGainedData> =
+        readFiltered(HealthDataType.ELEVATION_GAINED, ElevationGainedRecord::class, startTime, endTime, lastSync, { it.startTime }) { it.endTime }
+            .map { it.toElevationGainedData() }
+
+    private suspend fun readWheelchairPushesData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<WheelchairPushesData> =
+        readFiltered(HealthDataType.WHEELCHAIR_PUSHES, WheelchairPushesRecord::class, startTime, endTime, lastSync, { it.startTime }) { it.endTime }
+            .map { it.toWheelchairPushesData() }
+
+    private suspend fun readPlannedExerciseData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<PlannedExerciseData> =
+        readFiltered(HealthDataType.PLANNED_EXERCISE, PlannedExerciseSessionRecord::class, startTime, endTime, lastSync) { it.endTime }
+            .map { it.toPlannedExerciseData() }
+
+    private suspend fun readPowerData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<PowerData> =
+        readSampled(HealthDataType.POWER, PowerRecord::class, startTime, endTime, lastSync, { it.samples }, { it.time }) { sample, source, uuid ->
+            PowerData(sample.power.inWatts, sample.time, source, uuid)
+        }
+
+    private suspend fun readCyclingPedalingCadenceData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<CyclingPedalingCadenceData> =
+        readSampled(
+            HealthDataType.CYCLING_PEDALING_CADENCE, CyclingPedalingCadenceRecord::class, startTime, endTime, lastSync, { it.samples }, { it.time }
+        ) { sample, source, uuid -> CyclingPedalingCadenceData(sample.revolutionsPerMinute, sample.time, source, uuid) }
+
+    private suspend fun readStepsCadenceData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<StepsCadenceData> =
+        readSampled(HealthDataType.STEPS_CADENCE, StepsCadenceRecord::class, startTime, endTime, lastSync, { it.samples }, { it.time }) { sample, source, uuid ->
+            StepsCadenceData(sample.rate, sample.time, source, uuid)
+        }
+
+    /**
+     * A type whose records hold many samples (power and the two cadences), read the way
+     * [readSpeedData] reads speed: whole records filtered on their modification time and capped
+     * by samples, one object per sample with [ActivityMetricsSupport.sampleUuid] as its uuid.
+     */
+    private suspend fun <R : Record, S, D> readSampled(
+        type: HealthDataType,
+        recordType: KClass<R>,
+        startTime: Instant,
+        endTime: Instant,
+        lastSync: Watermark?,
+        samplesOf: (R) -> List<S>,
+        timeOf: (S) -> Instant,
+        map: (sample: S, source: String, uuid: String) -> D
+    ): List<D> {
+        try {
+            val paged = readAllRecordsResilient(recordType, startTime, endTime)
+            readIds[type] = paged.records.map { it.metadata.id }.toSet()
+            val rawSamples = paged.records.sumOf { samplesOf(it).size }
+            val (own, newRecords) = ownRecordsPartition(
+                paged.records.filter { lastSync == null || lastSync.admits(it.metadata.lastModifiedTime, it.metadata.id) }
+            )
+            val includedRecords = ResilientReadLogic.capRecordsBySamples(
+                newRecords,
+                type.maxRecordsPerSync,
+                samplesOf = { samplesOf(it).size },
+                timeOf = { it.metadata.lastModifiedTime },
+                idOf = { it.metadata.id }
+            )
+            val capped = includedRecords.size < newRecords.size
+            if (capped) cappedTypes += type
+            if (collectMetadata) includedRecords.forEach { recordMeta[it.metadata.id] = RecordMeta.of(it) }
+            watermarkFor(includedRecords, own, capped)?.let { watermarks[type] = it }
+            val limited = includedRecords.flatMap { record -> samplesOf(record).map { sample -> sample to record } }
+            val times = limited.map { timeOf(it.first) }
+            recordDiag(
+                type = type,
+                pageCount = paged.pageCount,
+                rawRecordCount = rawSamples,
+                filteredRecordCount = limited.size,
+                minTime = times.minOrNull(),
+                maxTime = times.maxOrNull(),
+                error = skippedWindowsNote(paged.skippedWindows),
+                ownRecordsSkipped = own.size
+            )
+            return limited.map { (sample, record) ->
+                map(sample, record.metadata.dataOrigin.packageName, ActivityMetricsSupport.sampleUuid(record.metadata.id, timeOf(sample)))
+            }
+        } catch (e: Exception) {
+            recordDiag(type = type, error = e.message ?: e.javaClass.simpleName)
             throw e
         }
     }

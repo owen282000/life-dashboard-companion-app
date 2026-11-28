@@ -128,7 +128,7 @@
           },
           "raw_record_count": {
             "type": "integer",
-            "description": "Records Health Connect returned for the read range, before the watermark filter; samples for heart rate, speed and skin temperature"
+            "description": "Records Health Connect returned for the read range, before the watermark filter; samples for heart rate, speed, power, the two cadences and skin temperature"
           },
           "raw_min_time": {
             "type": [
@@ -633,6 +633,501 @@
             },
             "required": [
               "meters_per_second",
+              "time"
+            ],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "bucket_start": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Start of the window, aligned to the clock in UTC"
+              },
+              "bucket_end": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "sample_count": {
+                "type": "integer",
+                "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
+              },
+              "avg": {
+                "type": "number"
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "complete": {
+                "type": "boolean",
+                "const": true,
+                "description": "Present when the bucket holds every record the window had when it was built: replace a stored window with it. Absent: combine it with the stored window. Only accumulated series carry it."
+              }
+            },
+            "required": [
+              "bucket_start",
+              "bucket_end",
+              "sample_count",
+              "avg",
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "floors_climbed": {
+      "type": "array",
+      "items": {
+        "description": "A raw record, or an aggregate when this series has a resolution set",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "floors": {
+                "type": "number",
+                "description": "Floors climbed between start_time and end_time. A decimal number: Health Connect and HealthKit both hold it as one."
+              },
+              "start_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "end_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "description": "Package name of the app that wrote the record to Health Connect"
+              },
+              "uuid": {
+                "type": "string",
+                "description": "Stable record id for server-side deduplication"
+              },
+              "metadata": {
+                "$ref": "#/definitions/recordMetadata"
+              }
+            },
+            "required": [
+              "floors",
+              "start_time",
+              "end_time"
+            ],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "bucket_start": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Start of the window, aligned to the clock in UTC"
+              },
+              "bucket_end": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "sample_count": {
+                "type": "integer",
+                "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
+              },
+              "total": {
+                "type": "number"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "complete": {
+                "type": "boolean",
+                "const": true,
+                "description": "Present when the bucket holds every record the window had when it was built: replace a stored window with it. Absent: combine it with the stored window. Only accumulated series carry it."
+              }
+            },
+            "required": [
+              "bucket_start",
+              "bucket_end",
+              "sample_count",
+              "total"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "elevation_gained": {
+      "type": "array",
+      "items": {
+        "description": "A raw record, or an aggregate when this series has a resolution set",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "meters": {
+                "type": "number",
+                "description": "Elevation gained between start_time and end_time, in metres"
+              },
+              "start_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "end_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "description": "Package name of the app that wrote the record to Health Connect"
+              },
+              "uuid": {
+                "type": "string",
+                "description": "Stable record id for server-side deduplication"
+              },
+              "metadata": {
+                "$ref": "#/definitions/recordMetadata"
+              }
+            },
+            "required": [
+              "meters",
+              "start_time",
+              "end_time"
+            ],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "bucket_start": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Start of the window, aligned to the clock in UTC"
+              },
+              "bucket_end": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "sample_count": {
+                "type": "integer",
+                "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
+              },
+              "total": {
+                "type": "number"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "complete": {
+                "type": "boolean",
+                "const": true,
+                "description": "Present when the bucket holds every record the window had when it was built: replace a stored window with it. Absent: combine it with the stored window. Only accumulated series carry it."
+              }
+            },
+            "required": [
+              "bucket_start",
+              "bucket_end",
+              "sample_count",
+              "total"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "wheelchair_pushes": {
+      "type": "array",
+      "items": {
+        "description": "A raw record, or an aggregate when this series has a resolution set",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "description": "Wheelchair pushes between start_time and end_time"
+              },
+              "start_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "end_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "description": "Package name of the app that wrote the record to Health Connect"
+              },
+              "uuid": {
+                "type": "string",
+                "description": "Stable record id for server-side deduplication"
+              },
+              "metadata": {
+                "$ref": "#/definitions/recordMetadata"
+              }
+            },
+            "required": [
+              "count",
+              "start_time",
+              "end_time"
+            ],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "bucket_start": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Start of the window, aligned to the clock in UTC"
+              },
+              "bucket_end": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "sample_count": {
+                "type": "integer",
+                "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
+              },
+              "total": {
+                "type": "number"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "complete": {
+                "type": "boolean",
+                "const": true,
+                "description": "Present when the bucket holds every record the window had when it was built: replace a stored window with it. Absent: combine it with the stored window. Only accumulated series carry it."
+              }
+            },
+            "required": [
+              "bucket_start",
+              "bucket_end",
+              "sample_count",
+              "total"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "power": {
+      "type": "array",
+      "items": {
+        "description": "A raw record, or an aggregate when this series has a resolution set",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "watts": {
+                "type": "number",
+                "description": "Power in watts, one sample of a Health Connect PowerRecord"
+              },
+              "time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "description": "Package name of the app that wrote the record to Health Connect"
+              },
+              "uuid": {
+                "type": "string",
+                "description": "<record id>#<sample time in epoch milliseconds>: one record holds many samples, and a deletion names the record id"
+              },
+              "metadata": {
+                "$ref": "#/definitions/recordMetadata"
+              }
+            },
+            "required": [
+              "watts",
+              "time"
+            ],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "bucket_start": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Start of the window, aligned to the clock in UTC"
+              },
+              "bucket_end": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "sample_count": {
+                "type": "integer",
+                "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
+              },
+              "avg": {
+                "type": "number"
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "complete": {
+                "type": "boolean",
+                "const": true,
+                "description": "Present when the bucket holds every record the window had when it was built: replace a stored window with it. Absent: combine it with the stored window. Only accumulated series carry it."
+              }
+            },
+            "required": [
+              "bucket_start",
+              "bucket_end",
+              "sample_count",
+              "avg",
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "cycling_pedaling_cadence": {
+      "type": "array",
+      "items": {
+        "description": "A raw record, or an aggregate when this series has a resolution set",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "rpm": {
+                "type": "number",
+                "description": "Pedalling cadence in revolutions per minute, one sample of a Health Connect CyclingPedalingCadenceRecord"
+              },
+              "time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "description": "Package name of the app that wrote the record to Health Connect"
+              },
+              "uuid": {
+                "type": "string",
+                "description": "<record id>#<sample time in epoch milliseconds>: one record holds many samples, and a deletion names the record id"
+              },
+              "metadata": {
+                "$ref": "#/definitions/recordMetadata"
+              }
+            },
+            "required": [
+              "rpm",
+              "time"
+            ],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "bucket_start": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Start of the window, aligned to the clock in UTC"
+              },
+              "bucket_end": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "sample_count": {
+                "type": "integer",
+                "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
+              },
+              "avg": {
+                "type": "number"
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "complete": {
+                "type": "boolean",
+                "const": true,
+                "description": "Present when the bucket holds every record the window had when it was built: replace a stored window with it. Absent: combine it with the stored window. Only accumulated series carry it."
+              }
+            },
+            "required": [
+              "bucket_start",
+              "bucket_end",
+              "sample_count",
+              "avg",
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "steps_cadence": {
+      "type": "array",
+      "items": {
+        "description": "A raw record, or an aggregate when this series has a resolution set",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "steps_per_minute": {
+                "type": "number",
+                "description": "Step cadence in steps per minute, one sample of a Health Connect StepsCadenceRecord"
+              },
+              "time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": "string",
+                "description": "Package name of the app that wrote the record to Health Connect"
+              },
+              "uuid": {
+                "type": "string",
+                "description": "<record id>#<sample time in epoch milliseconds>: one record holds many samples, and a deletion names the record id"
+              },
+              "metadata": {
+                "$ref": "#/definitions/recordMetadata"
+              }
+            },
+            "required": [
+              "steps_per_minute",
               "time"
             ],
             "additionalProperties": true
@@ -1315,6 +1810,219 @@
           "type",
           "start_time",
           "end_time"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "planned_exercise": {
+      "type": "array",
+      "description": "Workouts a training app planned, from Health Connect's PlannedExerciseSessionRecord. Android only.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Health Connect's exercise type constant as a decimal string, the same numbers an exercise session carries, such as \"56\" (running)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Health Connect's name for the exercise type constant in lower case, as in exercise. Left out for a type from a newer Health Connect than the app knows."
+          },
+          "title": {
+            "type": "string",
+            "description": "What the planning app called the workout. Left out when it wrote none."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Notes the planning app wrote. Left out when it wrote none."
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration_seconds": {
+            "type": "integer"
+          },
+          "has_explicit_time": {
+            "type": "boolean",
+            "description": "False when the plan only names a day: start_time is then noon of that day on the phone, and end_time the planned duration later."
+          },
+          "completed_exercise_uuid": {
+            "type": "string",
+            "description": "The uuid of the exercise session that completed this plan. Left out until there is one."
+          },
+          "source": {
+            "type": "string",
+            "description": "Package name of the app that wrote the record to Health Connect"
+          },
+          "uuid": {
+            "type": "string",
+            "description": "Stable record id for server-side deduplication"
+          },
+          "metadata": {
+            "$ref": "#/definitions/recordMetadata"
+          },
+          "blocks": {
+            "type": "array",
+            "description": "The parts of the workout, in order. Left out when the plan has none.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "repetitions": {
+                  "type": "integer",
+                  "description": "How many times the block is done"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Left out when the app wrote none."
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "description": "Health Connect's ExerciseSegment segment type constant as a decimal string, as in an exercise session's segments."
+                      },
+                      "phase": {
+                        "type": "string",
+                        "enum": [
+                          "warmup",
+                          "rest",
+                          "active",
+                          "cooldown",
+                          "recovery",
+                          "unknown"
+                        ]
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "Left out when the app wrote none."
+                      },
+                      "completion_goal": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "distance",
+                              "duration",
+                              "distance_and_duration",
+                              "steps",
+                              "repetitions",
+                              "active_calories",
+                              "total_calories",
+                              "manual",
+                              "unknown"
+                            ],
+                            "description": "What ends the step. distance carries meters, duration seconds, distance_and_duration both, steps steps, repetitions repetitions, active_calories and total_calories calories in kilocalories; manual (the user ends it) and unknown carry nothing."
+                          },
+                          "meters": {
+                            "type": "number"
+                          },
+                          "seconds": {
+                            "type": "integer"
+                          },
+                          "steps": {
+                            "type": "integer"
+                          },
+                          "repetitions": {
+                            "type": "integer"
+                          },
+                          "calories": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "performance_targets": {
+                        "type": "array",
+                        "description": "Left out when the step has none.",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "heart_rate",
+                                "speed",
+                                "power",
+                                "cadence",
+                                "weight",
+                                "rate_of_perceived_exertion",
+                                "amrap",
+                                "unknown"
+                              ],
+                              "description": "What to hold during the step. heart_rate carries min_bpm and max_bpm, speed min_meters_per_second and max_meters_per_second, power min_watts and max_watts, cadence min_per_minute and max_per_minute, weight kilograms, rate_of_perceived_exertion rpe (0 to 10); amrap (as many repetitions as possible) and unknown carry nothing."
+                            },
+                            "min_bpm": {
+                              "type": "number"
+                            },
+                            "max_bpm": {
+                              "type": "number"
+                            },
+                            "min_meters_per_second": {
+                              "type": "number"
+                            },
+                            "max_meters_per_second": {
+                              "type": "number"
+                            },
+                            "min_watts": {
+                              "type": "number"
+                            },
+                            "max_watts": {
+                              "type": "number"
+                            },
+                            "min_per_minute": {
+                              "type": "number"
+                            },
+                            "max_per_minute": {
+                              "type": "number"
+                            },
+                            "kilograms": {
+                              "type": "number"
+                            },
+                            "rpe": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": true
+                        }
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "phase",
+                      "completion_goal"
+                    ],
+                    "additionalProperties": true
+                  }
+                }
+              },
+              "required": [
+                "repetitions",
+                "steps"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "type",
+          "start_time",
+          "end_time",
+          "has_explicit_time"
         ],
         "additionalProperties": true
       }
@@ -2385,6 +3093,15 @@
           },
           "total_calories": {
             "type": "number"
+          },
+          "floors_climbed": {
+            "type": "number"
+          },
+          "elevation_gained_meters": {
+            "type": "number"
+          },
+          "wheelchair_pushes": {
+            "type": "integer"
           }
         },
         "required": [

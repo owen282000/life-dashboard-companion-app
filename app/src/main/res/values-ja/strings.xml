@@ -195,6 +195,12 @@
     <string name="data_type_heart_rate">心拍数</string>
     <string name="data_type_distance">距離</string>
     <string name="data_type_speed">速度</string>
+    <string name="data_type_floors_climbed">上った階数</string>
+    <string name="data_type_elevation_gained">獲得標高</string>
+    <string name="data_type_wheelchair_pushes">車椅子のプッシュ回数</string>
+    <string name="data_type_power">パワー</string>
+    <string name="data_type_cycling_pedaling_cadence">ペダルのケイデンス</string>
+    <string name="data_type_steps_cadence">歩行ケイデンス</string>
     <string name="data_type_active_calories">アクティブ消費カロリー</string>
     <string name="data_type_total_calories">総消費カロリー</string>
     <string name="data_type_weight">体重</string>
@@ -206,6 +212,7 @@
     <string name="data_type_respiratory_rate">呼吸数</string>
     <string name="data_type_resting_heart_rate">安静時心拍数</string>
     <string name="data_type_exercise">エクササイズ</string>
+    <string name="data_type_planned_exercise">予定されたエクササイズ</string>
     <string name="data_type_hydration">水分補給</string>
     <string name="data_type_nutrition">栄養</string>
     <string name="data_type_mindfulness">マインドフルネス</string>
@@ -367,7 +374,7 @@
     <string name="onboarding_skip">設定をスキップ</string>
     <string name="onboarding_skip_destination">あとで設定する</string>
     <string name="onboarding_step_of">ステップ%1$d/%2$d</string>
-    <string name="onboarding_summary_all">34種類すべて</string>
+    <string name="onboarding_summary_all">41種類すべて</string>
     <string name="onboarding_summary_essentials">基本の8種類</string>
     <string name="onboarding_summary_later">まだなし</string>
     <string name="onboarding_summary_none">まだ</string>
@@ -375,7 +382,7 @@
     <string name="onboarding_summary_types">データタイプ</string>
     <string name="onboarding_task_health">ヘルスコネクトの権限を許可</string>
     <string name="onboarding_task_screen">スクリーンタイム用に使用状況へのアクセスを許可</string>
-    <string name="onboarding_types_all">34種類すべてのデータタイプ</string>
+    <string name="onboarding_types_all">41種類すべてのデータタイプ</string>
     <string name="onboarding_types_all_desc">歩数から生理周期の記録まで、ヘルスコネクトのすべてのデータ</string>
     <string name="onboarding_types_essentials">基本のデータ</string>
     <string name="onboarding_types_essentials_desc">歩数、睡眠、心拍数、距離、カロリー、体重</string>

@@ -255,6 +255,12 @@
     <string name="data_type_heart_rate">معدّل نبضات القلب</string>
     <string name="data_type_distance">المسافة</string>
     <string name="data_type_speed">السرعة</string>
+    <string name="data_type_floors_climbed">الطوابق المصعودة</string>
+    <string name="data_type_elevation_gained">الارتفاع المكتسب</string>
+    <string name="data_type_wheelchair_pushes">دفعات الكرسي المتحرك</string>
+    <string name="data_type_power">القدرة</string>
+    <string name="data_type_cycling_pedaling_cadence">إيقاع التبديل بالدراجة</string>
+    <string name="data_type_steps_cadence">إيقاع الخطوات</string>
     <string name="data_type_active_calories">السعرات الحرارية المحروقة نتيجة ممارسة نشاط بدني</string>
     <string name="data_type_total_calories">إجمالي السعرات الحرارية المحروقة</string>
     <string name="data_type_weight">الوزن</string>
@@ -266,6 +272,7 @@
     <string name="data_type_respiratory_rate">معدّل التنفس</string>
     <string name="data_type_resting_heart_rate">معدّل النبض أثناء الراحة</string>
     <string name="data_type_exercise">جلسات التمارين</string>
+    <string name="data_type_planned_exercise">التمارين المخططة</string>
     <string name="data_type_hydration">الترطيب</string>
     <string name="data_type_nutrition">التغذية</string>
     <string name="data_type_mindfulness">الاسترخاء</string>
@@ -467,7 +474,7 @@
     <string name="onboarding_skip">تخطي الإعداد</string>
     <string name="onboarding_skip_destination">سأُعدّ ذلك لاحقًا</string>
     <string name="onboarding_step_of">الخطوة %1$d من %2$d</string>
-    <string name="onboarding_summary_all">الأنواع الـ 34 كلها</string>
+    <string name="onboarding_summary_all">الأنواع الـ 41 كلها</string>
     <string name="onboarding_summary_essentials">8 أنواع أساسية</string>
     <string name="onboarding_summary_later">لا شيء بعد</string>
     <string name="onboarding_summary_none">ليس بعد</string>
@@ -475,7 +482,7 @@
     <string name="onboarding_summary_types">أنواع البيانات</string>
     <string name="onboarding_task_health">منح أذونات Health Connect</string>
     <string name="onboarding_task_screen">السماح بالوصول إلى بيانات الاستخدام لمدة استخدام الشاشة</string>
-    <string name="onboarding_types_all">كل أنواع البيانات الـ 34</string>
+    <string name="onboarding_types_all">كل أنواع البيانات الـ 41</string>
     <string name="onboarding_types_all_desc">كل ما يوفره Health Connect، من الخطوات إلى تتبُّع الدورة الشهرية</string>
     <string name="onboarding_types_essentials">الأساسيات</string>
     <string name="onboarding_types_essentials_desc">الخطوات والنوم ومعدّل نبضات القلب والمسافة والسعرات الحرارية والوزن</string>

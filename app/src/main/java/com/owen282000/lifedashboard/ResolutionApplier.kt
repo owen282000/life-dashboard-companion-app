@@ -166,6 +166,15 @@ class ResolutionApplier(
             Series(HealthDataType.SPEED, "speed", ResolutionFamily.SAMPLED) { d ->
                 d.speed.map { CarriedSample(it.time, it.metersPerSecond, it.source) }
             },
+            Series(HealthDataType.POWER, "power", ResolutionFamily.SAMPLED) { d ->
+                d.power.map { CarriedSample(it.time, it.watts, it.source) }
+            },
+            Series(HealthDataType.CYCLING_PEDALING_CADENCE, "cycling_pedaling_cadence", ResolutionFamily.SAMPLED) { d ->
+                d.cyclingPedalingCadence.map { CarriedSample(it.time, it.rpm, it.source) }
+            },
+            Series(HealthDataType.STEPS_CADENCE, "steps_cadence", ResolutionFamily.SAMPLED) { d ->
+                d.stepsCadence.map { CarriedSample(it.time, it.stepsPerMinute, it.source) }
+            },
             Series(HealthDataType.STEPS, "steps", ResolutionFamily.ACCUMULATED) { d ->
                 d.steps.map { CarriedSample(it.startTime, it.count.toDouble(), it.source) }
             },
@@ -177,6 +186,15 @@ class ResolutionApplier(
             },
             Series(HealthDataType.TOTAL_CALORIES, "total_calories", ResolutionFamily.ACCUMULATED) { d ->
                 d.totalCalories.map { CarriedSample(it.startTime, it.calories, it.source) }
+            },
+            Series(HealthDataType.FLOORS_CLIMBED, "floors_climbed", ResolutionFamily.ACCUMULATED) { d ->
+                d.floorsClimbed.map { CarriedSample(it.startTime, it.floors, it.source) }
+            },
+            Series(HealthDataType.ELEVATION_GAINED, "elevation_gained", ResolutionFamily.ACCUMULATED) { d ->
+                d.elevationGained.map { CarriedSample(it.startTime, it.meters, it.source) }
+            },
+            Series(HealthDataType.WHEELCHAIR_PUSHES, "wheelchair_pushes", ResolutionFamily.ACCUMULATED) { d ->
+                d.wheelchairPushes.map { CarriedSample(it.startTime, it.count.toDouble(), it.source) }
             }
         )
 

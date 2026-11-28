@@ -219,6 +219,12 @@
     <string name="data_type_heart_rate">Frequência cardíaca</string>
     <string name="data_type_distance">Distância</string>
     <string name="data_type_speed">Velocidade</string>
+    <string name="data_type_floors_climbed">Andares subidos</string>
+    <string name="data_type_elevation_gained">Ganho de elevação</string>
+    <string name="data_type_wheelchair_pushes">Impulsos na cadeira de rodas</string>
+    <string name="data_type_power">Potência</string>
+    <string name="data_type_cycling_pedaling_cadence">Cadência de pedalada</string>
+    <string name="data_type_steps_cadence">Cadência de passos</string>
     <string name="data_type_active_calories">Calorias ativas queimadas</string>
     <string name="data_type_total_calories">Total de calorias queimadas</string>
     <string name="data_type_weight">Peso</string>
@@ -230,6 +236,7 @@
     <string name="data_type_respiratory_rate">Frequência respiratória</string>
     <string name="data_type_resting_heart_rate">Frequência cardíaca em repouso</string>
     <string name="data_type_exercise">Exercícios</string>
+    <string name="data_type_planned_exercise">Exercícios planejados</string>
     <string name="data_type_hydration">Hidratação</string>
     <string name="data_type_nutrition">Nutrição</string>
     <string name="data_type_mindfulness">Mindfulness</string>
@@ -407,7 +414,7 @@
     <string name="onboarding_skip">Pular configuração</string>
     <string name="onboarding_skip_destination">Vou configurar isso depois</string>
     <string name="onboarding_step_of">Etapa %1$d de %2$d</string>
-    <string name="onboarding_summary_all">todos os 34</string>
+    <string name="onboarding_summary_all">todos os 41</string>
     <string name="onboarding_summary_essentials">8 essenciais</string>
     <string name="onboarding_summary_later">nenhum ainda</string>
     <string name="onboarding_summary_none">ainda não</string>
@@ -415,7 +422,7 @@
     <string name="onboarding_summary_types">Tipos de dados</string>
     <string name="onboarding_task_health">Conceder as permissões do Conexão Saúde</string>
     <string name="onboarding_task_screen">Permitir o acesso aos dados de uso para o tempo de tela</string>
-    <string name="onboarding_types_all">Todos os 34 tipos de dados</string>
+    <string name="onboarding_types_all">Todos os 41 tipos de dados</string>
     <string name="onboarding_types_all_desc">Tudo o que o Conexão Saúde oferece, de passos ao acompanhamento do ciclo</string>
     <string name="onboarding_types_essentials">O essencial</string>
     <string name="onboarding_types_essentials_desc">Passos, sono, frequência cardíaca, distância, calorias e peso</string>

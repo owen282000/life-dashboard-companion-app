@@ -181,6 +181,50 @@ class MqttSupportTest {
     }
 
     @Test
+    fun `floors, elevation and wheelchair pushes publish today's totals`() {
+        val totals = listOf(
+            DailyTotals(date = "2026-09-13", floorsClimbed = 20.0),
+            DailyTotals(date = "2026-09-14", floorsClimbed = 12.0, elevationGainedMeters = 148.6, wheelchairPushes = 930)
+        )
+        val byKey = MqttSupport.sensorsFrom(emptyHealthData(), totals).associateBy { it.key }
+        assertEquals("12.0", byKey.getValue("floors_climbed_today").state)
+        assertEquals("floors", byKey.getValue("floors_climbed_today").unit)
+        assertEquals("149", byKey.getValue("elevation_gained_today").state)
+        assertEquals("m", byKey.getValue("elevation_gained_today").unit)
+        assertEquals("distance", byKey.getValue("elevation_gained_today").deviceClass)
+        assertEquals("930", byKey.getValue("wheelchair_pushes_today").state)
+        byKey.values.forEach {
+            assertEquals("total_increasing", it.stateClass)
+            assertEquals("2026-09-14", it.attributes["date"])
+        }
+    }
+
+    @Test
+    fun `power and the two cadences are the latest sample`() {
+        val data = emptyHealthData().copy(
+            power = listOf(PowerData(180.0, t1, "com.app.a", "r1#1"), PowerData(243.6, t2, "com.app.a", "r1#2")),
+            cyclingPedalingCadence = listOf(CyclingPedalingCadenceData(88.4, t2, "com.app.a", "r2#2"), CyclingPedalingCadenceData(70.0, t1, "com.app.a", "r2#1")),
+            stepsCadence = listOf(StepsCadenceData(171.5, t1, "com.app.b", "r3#1"))
+        )
+        val byKey = MqttSupport.sensorsFrom(data).associateBy { it.key }
+        assertEquals(setOf("power", "cycling_pedaling_cadence", "steps_cadence"), byKey.keys)
+        assertEquals("244", byKey.getValue("power").state)
+        assertEquals("W", byKey.getValue("power").unit)
+        assertEquals("power", byKey.getValue("power").deviceClass)
+        assertEquals(t2.toString(), byKey.getValue("power").attributes["measured_at"])
+        assertEquals("88", byKey.getValue("cycling_pedaling_cadence").state)
+        assertEquals("rpm", byKey.getValue("cycling_pedaling_cadence").unit)
+        assertEquals("172", byKey.getValue("steps_cadence").state)
+        assertEquals("steps/min", byKey.getValue("steps_cadence").unit)
+    }
+
+    @Test
+    fun `planned workouts are events and publish no sensor`() {
+        val plan = PlannedExerciseData("56", t1, t2, java.time.Duration.ofHours(1), hasExplicitTime = true)
+        assertEquals(emptyList<MqttSensor>(), MqttSupport.sensorsFrom(emptyHealthData().copy(plannedExercise = listOf(plan))))
+    }
+
+    @Test
     fun `merging keeps cached sensors and lets fresh values win`() {
         val cached = listOf(
             MqttSensor("weight", "Weight", "80.0", "kg"),

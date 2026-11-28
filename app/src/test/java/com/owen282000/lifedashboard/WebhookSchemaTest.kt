@@ -20,9 +20,10 @@ class WebhookSchemaTest {
         val declaredKeys = schema.getValue("properties").jsonObject.keys
 
         val payloadKeys = listOf(
-            "steps", "sleep", "heart_rate", "distance", "speed", "active_calories", "total_calories",
+            "steps", "sleep", "heart_rate", "distance", "speed", "floors_climbed", "elevation_gained", "wheelchair_pushes",
+            "power", "cycling_pedaling_cadence", "steps_cadence", "active_calories", "total_calories",
             "weight", "height", "blood_pressure", "blood_glucose", "oxygen_saturation",
-            "body_temperature", "respiratory_rate", "resting_heart_rate", "exercise",
+            "body_temperature", "respiratory_rate", "resting_heart_rate", "exercise", "planned_exercise",
             "hydration", "nutrition", "mindfulness", "body_fat", "lean_body_mass",
             "bone_mass", "body_water_mass", "heart_rate_variability", "menstruation_period",
             "menstruation_flow", "basal_metabolic_rate", "vo2_max", "skin_temperature",
