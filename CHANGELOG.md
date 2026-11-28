@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-11-29
+
 ### Added
 
 - Screen Time sends when the phone was in use, next to how long: each day in the payload can carry `slots`, the foreground time per quarter of an hour and per app, with `slot_minutes` for the length of a slot. Only quarters with use are sent, each with its start as an instant with the phone's offset and minutes with one decimal, so short use late in the evening is not lost. Today and yesterday go out on every sync, all seven days on the first sync after the update and on the first one after **Send history**, and after days without a delivery every day since the last one that arrived, up to seven. **Apps to send** applies here too: an app you leave out is in no slot. Receivers that don't know the new keys are not affected, and MQTT is unchanged. The format is in [webhook.md](docs/webhook.md#use-per-quarter-of-an-hour).
@@ -1230,7 +1232,8 @@ Details on the scheduling rules and the bucketed payload shape are in [docs/feat
 
 See the [GitHub Releases](https://github.com/owen282000/life-dashboard-companion-app/releases) for full notes. Highlights: HMAC payload signing and smart retries (1.4.x), menstruation data types and resilient reads (1.3.x), payload pagination and bounded batches (1.2.x), initial Health Connect and Screen Time sync (1.0.0).
 
-[Unreleased]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.34.0...HEAD
+[Unreleased]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.35.0...HEAD
+[1.35.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.34.0...1.35.0
 [1.34.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.33.0...1.34.0
 [1.33.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.32.0...1.33.0
 [1.32.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.31.0...1.32.0
