@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/owen282000/life-dashboard-companion-app/blob/main/docs/webhook-schema.json",
   "title": "Life Dashboard webhook payload",
-  "description": "Every JSON body the app POSTs to a webhook: Health Connect payloads (source health_connect), Screen Time payloads (source screen_time), test pings (test: true) and the heartbeats of Receive. A record array is present only when it holds at least one record, so a payload never carries an empty one. Every record also carries source (the package that wrote it) and uuid (Health Connect's record id). The iOS app sends the same shape with source healthkit_ios. Field-by-field documentation is in webhook.md next to this file.",
+  "description": "Every JSON body the app POSTs to a webhook: Health Connect payloads (source health_connect), Screen Time payloads (source screen_time), test pings (test: true) and the heartbeats of Receive. A record array is present only when it holds at least one record, so a payload never carries an empty one. Every record also carries source (the package that wrote it) and uuid (Health Connect's record id). The iOS app sends the same shape with source healthkit_ios; the keys only an iPhone sends (activity_rings, time_in_daylight, walking_speed, walking_step_length, walking_asymmetry, walking_double_support, walking_steadiness, sleeping_wrist_temperature and time_in_daylight_minutes in daily_totals) are declared here too, so one schema validates both apps' payloads. Field-by-field documentation is in webhook.md next to this file.",
   "type": "object",
   "properties": {
     "timestamp": {
@@ -2954,6 +2954,332 @@
         "additionalProperties": true
       }
     },
+    "activity_rings": {
+      "type": "array",
+      "description": "iOS only. The Activity rings, one object per local day in the phone's time zone: what each ring reached and its goal, from Apple Health's own activity summary. A day is known by its date and carries no uuid and no source; the same day comes again whenever it changed, so replace what is stored for that date. Never named in deleted_records.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The phone's local day, as in daily_totals"
+          },
+          "move_kcal": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Active energy of the Move ring in kcal, rounded to 2 decimals"
+          },
+          "move_goal_kcal": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The Move goal in kcal. Left out when Apple Health has none."
+          },
+          "move_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Move minutes, sent instead of move_kcal by a Watch that counts the Move ring in minutes"
+          },
+          "move_goal_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The Move goal in minutes, sent instead of move_goal_kcal"
+          },
+          "exercise_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Minutes of the Exercise ring"
+          },
+          "exercise_goal_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The Exercise goal in minutes"
+          },
+          "stand_hours": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Hours of the Stand ring"
+          },
+          "stand_goal_hours": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The Stand goal in hours"
+          },
+          "paused": {
+            "type": "boolean",
+            "const": true,
+            "description": "Present on a day the rings were paused (iOS 18 and later)"
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "time_in_daylight": {
+      "type": "array",
+      "description": "iOS only. Time in daylight as an Apple Watch measured it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Minutes in daylight between start_time and end_time, rounded to 1 decimal"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "Name of the app or device that wrote the sample to Apple Health"
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The HealthKit sample's UUID, stable for the life of the record"
+          }
+        },
+        "required": [
+          "minutes",
+          "start_time",
+          "end_time"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "walking_speed": {
+      "type": "array",
+      "description": "iOS only. Walking speed as an iPhone measures it. Not the speed key, which is the speed during a workout.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "meters_per_second": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Walking speed on flat ground between start_time and end_time, rounded to 3 decimals"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "Name of the app or device that wrote the sample to Apple Health"
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The HealthKit sample's UUID, stable for the life of the record"
+          }
+        },
+        "required": [
+          "meters_per_second",
+          "start_time",
+          "end_time"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "walking_step_length": {
+      "type": "array",
+      "description": "iOS only. Walking step length as an iPhone measures it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "meters": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Step length between start_time and end_time, rounded to 3 decimals"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "Name of the app or device that wrote the sample to Apple Health"
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The HealthKit sample's UUID, stable for the life of the record"
+          }
+        },
+        "required": [
+          "meters",
+          "start_time",
+          "end_time"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "walking_asymmetry": {
+      "type": "array",
+      "description": "iOS only. Walking asymmetry as an iPhone measures it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "percentage": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Share of the walk in which one foot stepped faster than the other, 0 to 100"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "Name of the app or device that wrote the sample to Apple Health"
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The HealthKit sample's UUID, stable for the life of the record"
+          }
+        },
+        "required": [
+          "percentage",
+          "start_time",
+          "end_time"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "walking_double_support": {
+      "type": "array",
+      "description": "iOS only. Double support time as an iPhone measures it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "percentage": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Share of the walk with both feet on the ground, 0 to 100"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "Name of the app or device that wrote the sample to Apple Health"
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The HealthKit sample's UUID, stable for the life of the record"
+          }
+        },
+        "required": [
+          "percentage",
+          "start_time",
+          "end_time"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "walking_steadiness": {
+      "type": "array",
+      "description": "iOS only. Walking steadiness.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "percentage": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Apple Health's steadiness score, 0 to 100, over the days from start_time to end_time"
+          },
+          "classification": {
+            "enum": [
+              "ok",
+              "low",
+              "very_low"
+            ],
+            "description": "The level Apple Health names the score by"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "Name of the app or device that wrote the sample to Apple Health"
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The HealthKit sample's UUID, stable for the life of the record"
+          }
+        },
+        "required": [
+          "percentage",
+          "classification",
+          "start_time",
+          "end_time"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "sleeping_wrist_temperature": {
+      "type": "array",
+      "description": "iOS only. Wrist temperature during sleep as an Apple Watch measured it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "celsius": {
+            "type": "number",
+            "description": "Temperature at the wrist over a night, rounded to 2 decimals. The temperature itself, not a change against a baseline."
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "Name of the app or device that wrote the sample to Apple Health"
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The HealthKit sample's UUID, stable for the life of the record"
+          }
+        },
+        "required": [
+          "celsius",
+          "start_time",
+          "end_time"
+        ],
+        "additionalProperties": true
+      }
+    },
     "app_filter": {
       "type": "string",
       "enum": [
@@ -3095,13 +3421,19 @@
             "type": "number"
           },
           "floors_climbed": {
-            "type": "number"
+            "type": "number",
+            "description": "Floors climbed in the day. From an iPhone the day's flights climbed, a whole number."
           },
           "elevation_gained_meters": {
             "type": "number"
           },
           "wheelchair_pushes": {
             "type": "integer"
+          },
+          "time_in_daylight_minutes": {
+            "type": "number",
+            "minimum": 0,
+            "description": "iOS only: minutes in daylight in the day, rounded to 1 decimal. Health Connect has no daylight."
           }
         },
         "required": [
