@@ -79,7 +79,7 @@ Synthetic example of that shape (not a real session):
 
 A receiver that stores both steps records and adds them reports 7500 steps for a 3750-step session. The same doubling applies to distance (5520 m instead of 2760 m) and total calories (479.4 instead of 239.7).
 
-**Session association.** For the observed UREVO data, the Exercise record is a useful session anchor. Matching Distance, Steps and Total Calories records shared that producer and the exact start and end times. `daily_totals` are Health Connect's whole-day aggregates across sources and activities; they are not measurements of one exercise session.
+**Session association.** For the observed UREVO data, the Exercise record is a useful session anchor. Matching Distance, Steps and Total Calories records shared that producer and the exact start and end times. `daily_totals` are Health Connect's whole-day aggregates across sources and activities; they are not measurements of one exercise session. For that, a session carries `kcal` and `meters` of its own, see [webhook.md](webhook.md#activity).
 
 ### Gadgetbridge (`nodomain.freeyourgadget.gadgetbridge`)
 

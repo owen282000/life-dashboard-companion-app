@@ -1242,6 +1242,16 @@
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
           },
+          "kcal": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Active calories of the session in kcal: what the app that wrote the session recorded between start_time and end_time, other apps left out. Rounded to 2 decimals. Left out when that app recorded none or the total is 0, when Active calories is switched off under What to send, or when the app may not read active calories."
+          },
+          "meters": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Distance of the session in meters: what the app that wrote the session recorded between start_time and end_time, other apps left out. Rounded to 3 decimals. Left out when that app recorded none or the total is 0, when Distance is switched off under What to send, or when the app may not read distance."
+          },
           "segments": {
             "type": "array",
             "description": "What the recording app wrote inside the session, one object per exercise or set. Left out when it wrote none. Android only.",

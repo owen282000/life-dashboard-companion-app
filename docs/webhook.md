@@ -309,7 +309,7 @@ One table per group. Interval types carry `start_time` and `end_time`; instant t
 | `active_calories` | `calories` number, kcal | interval | sum |
 | `total_calories` | `calories` number, kcal | interval | sum |
 | `speed` | `meters_per_second` number | instant, one object per sample | average |
-| `exercise` | `type` string, `duration_seconds` integer, optional `segments` and `laps` arrays | interval | no |
+| `exercise` | `type` string, `duration_seconds` integer, optional `kcal` and `meters` numbers, optional `segments` and `laps` arrays | interval | no |
 
 ```json
 "steps": [ { "count": 1234, "start_time": "2026-10-04T08:00:00Z", "end_time": "2026-10-04T09:00:00Z" } ],
@@ -317,12 +317,14 @@ One table per group. Interval types carry `start_time` and `end_time`; instant t
 "active_calories": [ { "calories": 245.3, "start_time": "2026-10-04T08:00:00Z", "end_time": "2026-10-04T09:00:00Z" } ],
 "total_calories": [ { "calories": 1850.0, "start_time": "2026-10-04T00:00:00Z", "end_time": "2026-10-04T09:00:00Z" } ],
 "speed": [ { "meters_per_second": 3.2, "time": "2026-10-04T07:12:30Z", "uuid": "7c41e0b2-5d3a-4f18-9b6e-2a8c1f0d9e47#1791097950000" } ],
-"exercise": [ { "type": "56", "name": "running", "title": "Morning run", "start_time": "2026-10-04T07:00:00Z", "end_time": "2026-10-04T08:00:00Z", "duration_seconds": 3600 } ]
+"exercise": [ { "type": "56", "name": "running", "title": "Morning run", "start_time": "2026-10-04T07:00:00Z", "end_time": "2026-10-04T08:00:00Z", "duration_seconds": 3600, "kcal": 612.4, "meters": 10240.0 } ]
 ```
 
 A speed record in Health Connect holds many samples, like a heart rate record: each sample is its own object, with `<record id>#<epoch milliseconds>` as its `uuid`. Running and cycling apps write it during a workout, so the samples fall inside an `exercise` session.
 
 `exercise.type` is Health Connect's exercise type constant as a string of digits: `"56"` is running, `"79"` walking. The full list is in [`ExerciseSessionRecord`](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/ExerciseSessionRecord). Next to it, `name` is Health Connect's own name for that constant in lower case, such as `"running"`, `"strength_training"` or `"high_intensity_interval_training"`, so a receiver needs no lookup table; a type from a newer Health Connect than the app knows keeps its number and gets no `name`. `title` is what the user or the recording app called the session, such as `"Leg day"`, and is left out when it wrote none. The iOS app sends a name in `type` itself, such as `"running"`, from HealthKit's list, so the two apps' names do not always match.
+
+`kcal` and `meters` are the session's active calories and distance: what Health Connect totals between `start_time` and `end_time` from the app that wrote the session, the one in `source`. Other apps are left out, so a phone and a watch that both counted the same run do not add up. Each is its own optional field. `kcal` is sent only while **Active calories** is switched on under **What to send** and the app has permission to read it, and `meters` only while **Distance** is switched on with its permission: a type you switched off stays out of the workouts too. A field is also left out when that app recorded none in the session. A total of 0 is left out as well, so the fields are always above 0 when present and a missing field never means a measured 0. `kcal` is rounded to 2 decimals and `meters` to 3. A receiver that does not know the fields can ignore them. An app that writes a workout's energy only as total calories gives the session no `kcal`.
 
 A session carries what the app that recorded it wrote inside it, when it wrote anything: `segments`, one object per exercise or set with its `type`, `start_time`, `end_time` and `repetitions`, and `laps`, one per lap with its `start_time`, `end_time` and `meters`. Without them the session reads as before. A segment's `type` is Health Connect's [`ExerciseSegment`](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/ExerciseSegment) constant as a string of digits: `"51"` is a squat, `"5"` a bench press, `"44"` a rest. `repetitions` is left out when the app wrote none, and `meters` when a lap has no length. Few apps write segments; a strength app that does tells a receiver which sets were done and how many repetitions each had. The iOS app sends neither array.
 
@@ -992,6 +994,7 @@ A receiver that only talks to the current app can skip this section. Payloads th
 | Before 1.35.0 | Screen Time days carry no `slot_minutes` or `slots` |
 | Before 1.26.0 | Exercise sessions carry no `segments` or `laps`, also when the recording app wrote them |
 | Before 1.27.0 | No `timezone`, and exercise sessions carry no `name` or `title` |
+| Before 1.36.0 | Exercise sessions carry no `kcal` or `meters` |
 
 <a id="home-assistant-webhook"></a>
 

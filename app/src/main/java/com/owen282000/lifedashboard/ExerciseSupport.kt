@@ -1,6 +1,12 @@
 package com.owen282000.lifedashboard
 
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
+import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.time.TimeRangeFilter
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.addJsonObject
@@ -13,7 +19,8 @@ import java.time.Duration
  * sent, with a readable `name` next to the type number and the session's `title` when the
  * recording app wrote one; what the source app wrote inside the session goes out as two optional arrays: `segments`
  * (each exercise or set, such as five squats or a rest, with its repetitions) and `laps`. Without
- * them a backend sees that a strength workout happened but not what was lifted. Kept out of
+ * them a backend sees that a strength workout happened but not what was lifted. `kcal` and
+ * `meters` are what the session's own app recorded during it, see [withTotals]. Kept out of
  * HealthConnectManager and HealthSyncManager so the JSON writer can be unit tested without
  * Android, like NutritionSupport.
  */
@@ -22,6 +29,10 @@ object ExerciseSupport {
     /** The keys a segment and a lap can carry, for the schema lockstep test. */
     val SEGMENT_KEYS = listOf("type", "start_time", "end_time", "repetitions")
     val LAP_KEYS = listOf("start_time", "end_time", "meters")
+
+    /** Decimals of a session's `kcal` and `meters` in the payload. */
+    const val KCAL_DECIMALS = 2
+    const val METERS_DECIMALS = 3
 
     /**
      * A readable name next to the type number: Health Connect's own name for the constant, in
@@ -106,6 +117,89 @@ object ExerciseSupport {
     )
 
     /**
+     * The one question asked about [session]: both totals in a single call, from its start to
+     * its end and only from the app that wrote it, since a phone and a watch that both counted
+     * the same run would otherwise add up. A total is asked for only when its type is switched
+     * on to be sent, so in [sendingTypes], and has its own read permission: a type the user
+     * switched off stays out of the payload here too. Null when there is nothing to ask:
+     * neither total wanted, no known source to filter on, or a session without a length.
+     */
+    fun totalsQuery(
+        session: ExerciseData,
+        grantedPermissions: Set<String>,
+        sendingTypes: Set<HealthDataType>
+    ): ExerciseTotalsQuery? {
+        val kcal = HealthDataType.ACTIVE_CALORIES in sendingTypes &&
+            HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in grantedPermissions
+        val meters = HealthDataType.DISTANCE in sendingTypes &&
+            HealthPermission.getReadPermission(DistanceRecord::class) in grantedPermissions
+        val source = session.source?.takeIf { it.isNotEmpty() } ?: return null
+        if ((!kcal && !meters) || !session.startTime.isBefore(session.endTime)) return null
+        return ExerciseTotalsQuery(session.startTime, session.endTime, source, kcal, meters)
+    }
+
+    /** [this] as Health Connect takes it. */
+    fun ExerciseTotalsQuery.toAggregateRequest(): AggregateRequest = AggregateRequest(
+        metrics = buildSet {
+            if (kcal) add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
+            if (meters) add(DistanceRecord.DISTANCE_TOTAL)
+        },
+        timeRangeFilter = TimeRangeFilter.between(start, end),
+        dataOriginFilter = setOf(DataOrigin(source))
+    )
+
+    /**
+     * [sessions] with the active calories and distance of each, one [aggregate] call per
+     * session, which is one call of Health Connect's read quota. A total Health Connect has
+     * no record for stays null and is left out of the payload, as is one whose type is switched
+     * off in [sendingTypes] or whose permission is missing; none becomes 0. A total of 0 or less says as little and is left out too.
+     * Calories are rounded to [KCAL_DECIMALS] decimals and meters to [METERS_DECIMALS], the
+     * same as the iOS app, so a prorated record does not go out with fifteen digits.
+     *
+     * The totals are extras: when a call fails or [withinBudget] says the read step has run
+     * long, the sessions left go out without them. Only a refusal for the quota is thrown, so
+     * the caller can read the sessions again later instead of sending them without totals
+     * for good.
+     */
+    suspend fun withTotals(
+        sessions: List<ExerciseData>,
+        grantedPermissions: Set<String>,
+        sendingTypes: Set<HealthDataType>,
+        withinBudget: () -> Boolean = { true },
+        aggregate: suspend (ExerciseTotalsQuery) -> ExerciseTotals
+    ): List<ExerciseData> {
+        var asking = true
+        return sessions.map { session ->
+            val query = if (asking) totalsQuery(session, grantedPermissions, sendingTypes) else null
+            if (query == null) return@map session
+            if (!withinBudget()) {
+                asking = false
+                return@map session
+            }
+            try {
+                val totals = aggregate(query)
+                // Only what was asked for, whatever the answer holds.
+                session.copy(
+                    kcal = totals.kcal.takeIf { query.kcal }?.let { sendable(it, KCAL_DECIMALS) },
+                    meters = totals.meters.takeIf { query.meters }?.let { sendable(it, METERS_DECIMALS) }
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (ResilientReadLogic.isQuotaError(e)) throw e
+                asking = false
+                session
+            }
+        }
+    }
+
+    /** [value] rounded to [decimals], or null when nothing above 0 is left of it. */
+    private fun sendable(value: Double, decimals: Int): Double? {
+        if (!value.isFinite()) return null
+        return java.math.BigDecimal.valueOf(value).setScale(decimals, java.math.RoundingMode.HALF_UP).toDouble().takeIf { it > 0.0 }
+    }
+
+    /**
      * A session as the payload carries it. The arrays are left out when the source app wrote no
      * segments or laps, so such a session reads exactly as before; so is a segment's
      * `repetitions` when it is 0, Health Connect's value for none written.
@@ -122,6 +216,10 @@ object ExerciseSupport {
         session.uuid?.let { put("uuid", it) }
         metadata?.let { put("metadata", it) }
         session.source?.let { put("source", it) }
+        // Left out, never 0, when the session's app recorded none, the type is switched off or
+        // the permission is missing.
+        session.kcal?.let { put("kcal", it) }
+        session.meters?.let { put("meters", it) }
         if (session.segments.isNotEmpty()) {
             putJsonArray("segments") {
                 session.segments.forEach { segment ->
