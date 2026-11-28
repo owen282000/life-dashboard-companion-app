@@ -230,4 +230,97 @@ class ScreenTimeSessionsTest {
         assertTrue("com.sec.android.app.launcher" in ScreenTimeSessions.KNOWN_LAUNCHER_PACKAGES)
         assertFalse("com.android.settings" in ScreenTimeSessions.KNOWN_LAUNCHER_PACKAGES)
     }
+
+    // ==================== Slots: the same sessions per quarter of an hour ====================
+
+    private fun slots(vararg events: UsageEventSnapshot, excluded: Set<String> = emptySet()) =
+        ScreenTimeSessions.slots(events.toList(), dayStart, dayEnd, now, excluded)
+
+    @Test
+    fun `a session over a quarter is split there`() {
+        val result = slots(
+            ev(UsageEvents.Event.ACTIVITY_RESUMED, 10),
+            ev(UsageEvents.Event.ACTIVITY_PAUSED, 40)
+        )
+        assertEquals(listOf(dayStart, dayStart + 15 * minute, dayStart + 30 * minute), result.map { it.startMs })
+        assertEquals(listOf(5 * minute, 15 * minute, 10 * minute), result.map { it.foregroundMs.getValue("com.example.weather") })
+    }
+
+    @Test
+    fun `only the quarters with use are slots`() {
+        val result = slots(
+            ev(UsageEvents.Event.ACTIVITY_RESUMED, 2),
+            ev(UsageEvents.Event.ACTIVITY_PAUSED, 3),
+            ev(UsageEvents.Event.ACTIVITY_RESUMED, 20 * 60 + 50, pkg = "com.example.chat"),
+            ev(UsageEvents.Event.ACTIVITY_PAUSED, 20 * 60 + 52, pkg = "com.example.chat")
+        )
+        assertEquals(2, result.size)
+        assertEquals(mapOf("com.example.weather" to minute), result[0].foregroundMs)
+        assertEquals(dayStart + (20 * 60 + 45) * minute, result[1].startMs)
+        assertEquals(mapOf("com.example.chat" to 2 * minute), result[1].foregroundMs)
+        assertTrue(slots().isEmpty())
+    }
+
+    @Test
+    fun `apps in the same quarter share its slot and sessions of one app add up`() {
+        val result = slots(
+            ev(UsageEvents.Event.ACTIVITY_RESUMED, 0),
+            ev(UsageEvents.Event.ACTIVITY_PAUSED, 4),
+            ev(UsageEvents.Event.ACTIVITY_RESUMED, 4, pkg = "com.example.chat"),
+            ev(UsageEvents.Event.ACTIVITY_PAUSED, 9, pkg = "com.example.chat"),
+            ev(UsageEvents.Event.ACTIVITY_RESUMED, 9),
+            ev(UsageEvents.Event.ACTIVITY_PAUSED, 11)
+        ).single()
+        assertEquals(mapOf("com.example.weather" to 6 * minute, "com.example.chat" to 5 * minute), result.foregroundMs)
+    }
+
+    @Test
+    fun `a session over the day boundary gives each day its own part`() {
+        // The day runs from 04:00 to 04:00 in Europe/Amsterdam, the default boundary.
+        val zone = java.time.ZoneId.of("Europe/Amsterdam")
+        fun at(text: String) = java.time.LocalDateTime.parse(text).atZone(zone).toInstant().toEpochMilli()
+        val start = at("2026-11-19T04:00:00")
+        val end = at("2026-11-20T04:00:00")
+        val events = listOf(
+            UsageEventSnapshot("com.example.video", "Main", UsageEvents.Event.ACTIVITY_RESUMED, at("2026-11-20T03:50:00")),
+            UsageEventSnapshot("com.example.video", "Main", UsageEvents.Event.ACTIVITY_PAUSED, at("2026-11-20T04:20:00"))
+        )
+        val later = at("2026-11-20T12:00:00")
+
+        val evening = ScreenTimeSessions.slots(events, start, end, later).single()
+        assertEquals(at("2026-11-20T03:45:00"), evening.startMs)
+        assertEquals(10 * minute, evening.foregroundMs.getValue("com.example.video"))
+
+        val nextDay = ScreenTimeSessions.slots(events, end, end + 24 * 60 * minute, later)
+        assertEquals(listOf(at("2026-11-20T04:00:00"), at("2026-11-20T04:15:00")), nextDay.map { it.startMs })
+        assertEquals(listOf(15 * minute, 5 * minute), nextDay.map { it.foregroundMs.getValue("com.example.video") })
+    }
+
+    @Test
+    fun `the slots of a day add up to what aggregate counts`() {
+        val events = arrayOf(
+            ev(UsageEvents.Event.ACTIVITY_RESUMED, -30),
+            ev(UsageEvents.Event.ACTIVITY_PAUSED, 22),
+            ev(UsageEvents.Event.ACTIVITY_RESUMED, 100, pkg = "com.example.chat"),
+            ev(UsageEvents.Event.SCREEN_NON_INTERACTIVE, 131, pkg = "android", cls = null),
+            ev(UsageEvents.Event.ACTIVITY_RESUMED, 24 * 60 - 5),
+            ev(UsageEvents.Event.ACTIVITY_PAUSED, 24 * 60 + 5)
+        )
+        val perPackage = aggregate(*events).mapValues { it.value.foregroundMs }
+        val fromSlots = slots(*events).flatMap { it.foregroundMs.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() }
+        assertEquals(perPackage, fromSlots)
+        assertEquals(27 * minute, fromSlots.getValue("com.example.weather"))
+    }
+
+    @Test
+    fun `a session still open is cut at now, and the launcher is in no slot`() {
+        val result = ScreenTimeSessions.slots(
+            listOf(
+                ev(UsageEvents.Event.ACTIVITY_RESUMED, 0, pkg = "com.android.launcher3"),
+                ev(UsageEvents.Event.ACTIVITY_RESUMED, 10)
+            ),
+            dayStart, dayEnd, dayStart + 18 * minute, setOf("com.android.launcher3")
+        )
+        assertEquals(listOf(mapOf("com.example.weather" to 5 * minute), mapOf("com.example.weather" to 3 * minute)), result.map { it.foregroundMs })
+    }
 }

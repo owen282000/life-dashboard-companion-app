@@ -19,7 +19,24 @@ data class ScreenTimeData(
     val totalScreenTimeMs: Long,
     val apps: List<AppUsageData>,
     /** The sum of [apps] once a filter is on; null without one (see [ScreenTimeAppFilter.apply]). */
-    val filteredScreenTimeMs: Long? = null
+    val filteredScreenTimeMs: Long? = null,
+    /** The day's use per quarter of an hour, oldest first, only the quarters with use. */
+    val slots: List<ScreenTimeSlot> = emptyList()
+)
+
+/**
+ * One quarter of an hour of a day. [totalMs] is every app's foreground time in it, as
+ * [ScreenTimeData.totalScreenTimeMs] is for the day; [apps] are the ones that are sent.
+ */
+data class ScreenTimeSlot(
+    val start: Instant,
+    val totalMs: Long,
+    val apps: List<SlotAppUsage>
+)
+
+data class SlotAppUsage(
+    val packageName: String,
+    val timeMs: Long
 )
 
 data class AppUsageData(
@@ -110,6 +127,9 @@ class ScreenTimeManager(
             .toEpochMilli()
     }
 
+    /** The day it is now as Screen Time counts it, with the day boundary. */
+    fun logicalToday(): LocalDate = getLogicalDate(System.currentTimeMillis(), ZoneId.systemDefault())
+
     fun hasPermission(): Boolean {
         val appOpsManager = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -177,11 +197,23 @@ class ScreenTimeManager(
 
                 if (appUsageList.isNotEmpty()) {
                     val totalScreenTime = appUsageList.sumOf { it.totalTimeMs }
+                    // The same sessions per quarter of an hour. Every app counts here, also one
+                    // with a minute or less that day: short use is most of what a late hour holds.
+                    val slots = ScreenTimeSessions.slots(events, dayStart, dayEnd, now, excludedPackages).map { slot ->
+                        ScreenTimeSlot(
+                            start = Instant.ofEpochMilli(slot.startMs),
+                            totalMs = slot.foregroundMs.values.sum(),
+                            apps = slot.foregroundMs
+                                .map { (packageName, ms) -> SlotAppUsage(packageName, ms) }
+                                .sortedByDescending { it.timeMs }
+                        )
+                    }
                     result.add(
                         ScreenTimeData(
                             date = targetDate,
                             totalScreenTimeMs = totalScreenTime,
-                            apps = appUsageList
+                            apps = appUsageList,
+                            slots = slots
                         )
                     )
                 }

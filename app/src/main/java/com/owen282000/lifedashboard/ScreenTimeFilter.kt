@@ -42,13 +42,16 @@ data class ScreenTimeAppFilter(
      * ([ScreenTimeData.totalScreenTimeMs]), so the numbers a receiver stored before go on
      * meaning screen time, and gets the sum of the apps that are left as
      * [ScreenTimeData.filteredScreenTimeMs]. A day whose apps are all filtered out stays, with
-     * no apps and a filtered sum of 0: the phone was still used that day.
+     * no apps and a filtered sum of 0: the phone was still used that day. The slots of a day go
+     * through the same filter: a slot keeps its real total and loses the apps that are not sent,
+     * so an app that is left out is in no slot either.
      */
     fun apply(days: List<ScreenTimeData>): List<ScreenTimeData> {
         if (!active) return days
         return days.map { day ->
             val apps = day.apps.filter { admits(it.packageName) }
-            day.copy(apps = apps, filteredScreenTimeMs = apps.sumOf { it.totalTimeMs })
+            val slots = day.slots.map { slot -> slot.copy(apps = slot.apps.filter { admits(it.packageName) }) }
+            day.copy(apps = apps, filteredScreenTimeMs = apps.sumOf { it.totalTimeMs }, slots = slots)
         }
     }
 

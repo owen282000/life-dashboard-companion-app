@@ -510,6 +510,45 @@ Minutes are foreground time per app, derived from Android's activity resume, pau
 
 Every sync recomputes and sends the last 7 days again from the device's event log, so store per date and let the newest payload win for that date. The newest is the one with the highest `sequence`, not the one that arrived last: a week that failed waits in the outbox and can arrive after a newer one. Store with each date the `sequence` of the payload that wrote it, and apply a day only from a payload with a higher one. Do not ignore a late week as a whole: its oldest date may be one that no newer week covers anymore.
 
+### Use per quarter of an hour
+
+From 1.35.0 a day can also say when the phone was in use. `slots` holds the day's foreground time per quarter of an hour, per app, cut from the same sessions as the day's minutes:
+
+```json
+{
+  "date": "2026-11-19",
+  "total_screen_time_minutes": 196,
+  "apps": [
+    { "package": "com.google.android.youtube", "name": "YouTube", "minutes": 120, "last_used": "2026-11-19T22:27:00Z" }
+  ],
+  "slot_minutes": 15,
+  "slots": [
+    {
+      "start": "2026-11-19T23:15:00+01:00",
+      "minutes": 12.4,
+      "apps": [
+        { "package": "com.google.android.youtube", "minutes": 9.1 },
+        { "package": "com.whatsapp", "minutes": 3.3 }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `slot_minutes` | integer | The length of a slot, always `15`. Present on every day that carries `slots` |
+| `slots` | array | Only the quarters with use, oldest first. An empty array means the day had no use; a day without the key is not covered by this payload, so keep what you stored for it |
+| `slots[].start` | string | The start of the quarter as an instant with the phone's UTC offset at that moment (`Z` when the phone is on UTC). Unlike the other times in the payload it is not written in UTC, but it is an instant all the same, so a day boundary other than midnight, a trip or a change of clock needs no special case: when the clock goes back, the hour that happens twice is four slots twice, with different offsets |
+| `slots[].minutes` | number | Foreground minutes in the quarter, one decimal, every app counted. Never more than `slot_minutes` |
+| `slots[].apps` | array | The apps of the quarter, most used first, each with `package` and `minutes` (one decimal). No `name`: look it up in the day's `apps` by `package` |
+
+- **Which days carry them.** Today and yesterday on every sync. All seven days on the first sync after the update to 1.35.0 or a fresh install, and again on the first Screen Time sync after **Send history** was started on the **Health** tab; the app goes on sending all seven until one such payload was delivered. Store slots per day and replace a day's slots as a whole, with the same `sequence` rule as the day itself.
+- **Short use counts.** An app with one minute or less that day is left out of the day's `apps`, but its seconds are in the slots, so a slot can name a package the day's `apps` does not have, and the slots of a day can add up to a little more than `total_screen_time_minutes`. An app with under three seconds in a quarter rounds to 0.0 and is left out of that quarter.
+- **The app filter applies.** An app that is not sent (see [Which apps are sent](#which-apps-are-sent)) is in no slot. As with the day's total, `slots[].minutes` still counts it, so a quarter in which only such apps were used stays, with an empty `apps`.
+- **Size.** A day of heavy use is 40 to 50 slots, 8 to 13 KB before compression; the first payload with all seven days can be 60 to 90 KB.
+- System UI and the launcher are in no slot, as everywhere else. MQTT does not carry slots.
+
 ### Which apps are sent
 
 Under **Apps to send** on the **Screen Time** tab the user can leave apps out (**All except**) or send only a few (**Only**); by default every app goes out. An app that is filtered out never leaves the phone: it is not in `apps`, not on MQTT and not in the `top_apps` of the Home Assistant sensors, and its name is not in the payload in any form. With a filter on, the payload says so and each day carries one more figure:
@@ -950,6 +989,7 @@ A receiver that only talks to the current app can skip this section. Payloads th
 | Before 1.22.0 | Test pings carry no `app_version` |
 | Before 1.23.0 | No `metadata`, `app_filter` or `filtered_screen_time_minutes`, and no bucket carries `complete`. A window they sent again holds only the late records, so combine it with the stored window as described under [Data resolution](#data-resolution); a record they read again because its source wrote it again is counted twice by that rule, and nothing in the payload tells that case apart. In a backfill, the window that straddled each 3-day chunk bound went out with only its part after the bound, and a measured series with a backlog could lose the samples of the window its chunk ended in. |
 | 1.23.0 through 1.25.0 | Nutrition records carry no `metadata`, also with **Record metadata in payload** on |
+| Before 1.35.0 | Screen Time days carry no `slot_minutes` or `slots` |
 | Before 1.26.0 | Exercise sessions carry no `segments` or `laps`, also when the recording app wrote them |
 | Before 1.27.0 | No `timezone`, and exercise sessions carry no `name` or `title` |
 

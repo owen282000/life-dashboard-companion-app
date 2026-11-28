@@ -157,4 +157,37 @@ class ScreenTimeFilterTest {
     fun `a backup without the filter leaves it alone`() {
         assertNull(Json { ignoreUnknownKeys = true }.decodeFromString(OptionsConfig.serializer(), "{}").screenTimeAppFilter)
     }
+
+    // ==================== Slots ====================
+
+    private val late = Instant.parse("2026-10-04T21:15:00Z")
+    private val withSlots = today.copy(
+        slots = listOf(
+            ScreenTimeSlot(late, 12 * 60_000L, listOf(SlotAppUsage("com.google.android.youtube", 9 * 60_000L), SlotAppUsage("com.whatsapp", 3 * 60_000L))),
+            ScreenTimeSlot(late.plusSeconds(900), 4 * 60_000L, listOf(SlotAppUsage("com.google.android.youtube", 4 * 60_000L)))
+        )
+    )
+
+    @Test
+    fun `an app that is left out is in no slot, and the slot keeps its total`() {
+        val slots = noYoutube.apply(listOf(withSlots)).single().slots
+        assertEquals(listOf(listOf("com.whatsapp"), emptyList()), slots.map { slot -> slot.apps.map { it.packageName } })
+        assertEquals(listOf(12 * 60_000L, 4 * 60_000L), slots.map { it.totalMs })
+
+        val only = onlySocial.apply(listOf(withSlots)).single().slots
+        assertEquals(listOf("com.whatsapp"), only.flatMap { slot -> slot.apps.map { it.packageName } })
+    }
+
+    @Test
+    fun `the slots of a filtered payload never name an app that is left out`() {
+        val body = ScreenTimeSyncManager.buildJsonPayload(
+            noYoutube.apply(listOf(withSlots)), "1.35.0", "Google Pixel 8", 1,
+            appFilter = noYoutube.mode, timezone = "Europe/Amsterdam", slotsFrom = withSlots.date
+        )
+        assertFalse(body.contains("youtube"))
+        val slots = Json.parseToJsonElement(body).jsonObject.getValue("screen_time").jsonArray.single().jsonObject.getValue("slots").jsonArray
+        // The quarter in which only the left out app was used stays, as the day does.
+        assertEquals(2, slots.size)
+        assertTrue(slots[1].jsonObject.getValue("apps").jsonArray.isEmpty())
+    }
 }

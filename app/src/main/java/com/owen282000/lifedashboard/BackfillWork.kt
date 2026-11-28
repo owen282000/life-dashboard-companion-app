@@ -131,6 +131,8 @@ object BackfillWork {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
             .build()
         workManager.enqueueUniqueWork(WORK_NAME, if (active) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
+        // Screen Time has no history beyond its week; its next sync sends the slots of all seven days again.
+        PreferencesManager(context).setScreenTimeSlotHistorySent(false)
         BackfillStart.STARTED
     }
 

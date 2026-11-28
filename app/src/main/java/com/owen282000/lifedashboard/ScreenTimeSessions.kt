@@ -16,6 +16,12 @@ data class PackageForeground(
     val lastUsedMs: Long
 )
 
+/** Foreground time per package within one slot of a day, see [ScreenTimeSessions.slots]. */
+data class UsageSlot(
+    val startMs: Long,
+    val foregroundMs: Map<String, Long>
+)
+
 /**
  * Turns a day's usage events into per-package foreground time.
  *
@@ -91,6 +97,64 @@ object ScreenTimeSessions {
         excludedPackages: Set<String> = emptySet()
     ): Map<String, PackageForeground> {
         val foreground = mutableMapOf<String, Long>()
+        val lastUsed = sessions(events, dayStartMs, dayEndMs, nowMs, excludedPackages) { packageName, startMs, endMs ->
+            foreground[packageName] = (foreground[packageName] ?: 0L) + (endMs - startMs)
+        }
+
+        // A session carried over from before the day was in use when the day started.
+        return foreground.mapValues { (packageName, ms) ->
+            PackageForeground(ms, maxOf(lastUsed[packageName] ?: dayEndMs, dayStartMs))
+        }
+    }
+
+    /** The length of a slot: a quarter of an hour. */
+    const val SLOT_MS = 15 * 60 * 1000L
+
+    /**
+     * The same sessions as [aggregate], cut at every quarter of an hour: per slot the foreground
+     * time of each package, oldest slot first, and only the slots with use. A session that runs
+     * over a quarter is split there, and one that crosses the start or the end of the day counts
+     * only for its part inside the day, as in [aggregate].
+     *
+     * Slots are cut on the epoch, not on the local clock. Every time zone is a multiple of a
+     * quarter of an hour from UTC, so the two fall together, and a day with a change of clock
+     * needs no special case: the hour that happens twice is four slots twice, each at its own
+     * instant.
+     */
+    fun slots(
+        events: List<UsageEventSnapshot>,
+        dayStartMs: Long,
+        dayEndMs: Long,
+        nowMs: Long,
+        excludedPackages: Set<String> = emptySet(),
+        slotMs: Long = SLOT_MS
+    ): List<UsageSlot> {
+        val perSlot = sortedMapOf<Long, MutableMap<String, Long>>()
+        sessions(events, dayStartMs, dayEndMs, nowMs, excludedPackages) { packageName, startMs, endMs ->
+            var from = startMs
+            while (from < endMs) {
+                val slotStart = Math.floorDiv(from, slotMs) * slotMs
+                val to = minOf(endMs, slotStart + slotMs)
+                val slot = perSlot.getOrPut(slotStart) { mutableMapOf() }
+                slot[packageName] = (slot[packageName] ?: 0L) + (to - from)
+                from = to
+            }
+        }
+        return perSlot.map { (startMs, foregroundMs) -> UsageSlot(startMs, foregroundMs) }
+    }
+
+    /**
+     * Pairs the resume and pause events and hands every closed session to [onSession], already
+     * cut to the day and never empty. Returns the last event seen per package.
+     */
+    private fun sessions(
+        events: List<UsageEventSnapshot>,
+        dayStartMs: Long,
+        dayEndMs: Long,
+        nowMs: Long,
+        excludedPackages: Set<String>,
+        onSession: (packageName: String, startMs: Long, endMs: Long) -> Unit
+    ): Map<String, Long> {
         val lastUsed = mutableMapOf<String, Long>()
         val resumedActivities = mutableMapOf<String, MutableSet<String>>()
         val packageStart = mutableMapOf<String, Long>()
@@ -100,9 +164,7 @@ object ScreenTimeSessions {
             resumedActivities.remove(packageName)
             val effectiveStart = maxOf(start, dayStartMs)
             val effectiveEnd = minOf(atMs, dayEndMs)
-            if (effectiveEnd > effectiveStart) {
-                foreground[packageName] = (foreground[packageName] ?: 0L) + (effectiveEnd - effectiveStart)
-            }
+            if (effectiveEnd > effectiveStart) onSession(packageName, effectiveStart, effectiveEnd)
         }
 
         for (event in events) {
@@ -141,10 +203,6 @@ object ScreenTimeSessions {
 
         // Still open when the events run out: count up to now, never past the end of the day.
         packageStart.keys.toList().forEach { close(it, minOf(dayEndMs, nowMs)) }
-
-        // A session carried over from before the day was in use when the day started.
-        return foreground.mapValues { (packageName, ms) ->
-            PackageForeground(ms, maxOf(lastUsed[packageName] ?: dayEndMs, dayStartMs))
-        }
+        return lastUsed
     }
 }

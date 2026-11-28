@@ -11,7 +11,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /** Serialises [ScreenTimeSyncManager.performSync] across every caller in the process. */
 private val SCREEN_TIME_SYNC_LOCK = Mutex()
@@ -40,7 +42,13 @@ class ScreenTimeSyncManager(private val context: Context) {
             }
 
             val json = Json { prettyPrint = true }
-            val payload = buildJsonPayload(screenTimeDataList, getAppVersion(), deviceName(), appFilter = appFilter.mode)
+            val payload = buildJsonPayload(
+                screenTimeDataList,
+                getAppVersion(),
+                deviceName(),
+                appFilter = appFilter.mode,
+                slotsFrom = slotsFrom(screenTimeManager.logicalToday(), preferencesManager.isScreenTimeSlotHistorySent())
+            )
             val prettyPayload = json.encodeToString(
                 kotlinx.serialization.json.JsonElement.serializer(),
                 Json.parseToJsonElement(payload)
@@ -129,6 +137,10 @@ class ScreenTimeSyncManager(private val context: Context) {
                 logType = LogType.SCREEN_TIME
             )
 
+            // The slots of the whole week go out until a payload that carried them was delivered:
+            // a queued week is replaced by the next one, so being queued is not enough.
+            val slotHistorySent = preferencesManager.isScreenTimeSlotHistorySent()
+
             // Taken only when there is a payload to post, from the counter Health Connect
             // payloads use, so the number goes up across everything this install sends.
             val jsonPayload = buildJsonPayload(
@@ -136,7 +148,8 @@ class ScreenTimeSyncManager(private val context: Context) {
                 getAppVersion(),
                 deviceName(),
                 sequence = preferencesManager.nextHealthSyncSequence(),
-                appFilter = appFilter.mode
+                appFilter = appFilter.mode,
+                slotsFrom = slotsFrom(screenTimeManager.logicalToday(), slotHistorySent)
             )
 
             // Write-ahead, as the health sync does (PendingSyncStore.writeAhead): the week is on
@@ -175,6 +188,8 @@ class ScreenTimeSyncManager(private val context: Context) {
                 return Result.success(ScreenTimeSyncResult.Queued(totalApps))
             }
 
+            if (!slotHistorySent) preferencesManager.setScreenTimeSlotHistorySent(true)
+
             val outcome = postResult.getOrNull()
             return Result.success(
                 ScreenTimeSyncResult.Success(
@@ -211,8 +226,25 @@ class ScreenTimeSyncManager(private val context: Context) {
     }
 
     companion object {
+        /** How many days carry their slots once the whole week was delivered: today and yesterday. */
+        const val SLOT_DAYS = 2
+
         /**
-         * The Screen Time payload. [sequence] is taken from the counter by the sync that sends;
+         * The oldest day whose slots a payload carries. All seven days until a payload with
+         * them was delivered ([historySent]), so the first sync after an update and the one
+         * after Send history fill the week; after that today and yesterday, the days that can
+         * still change.
+         */
+        internal fun slotsFrom(today: LocalDate, historySent: Boolean): LocalDate =
+            today.minusDays((if (historySent) SLOT_DAYS else ScreenTimeManager.LOOKBACK_DAYS) - 1L)
+
+        /** Minutes with one decimal: whole minutes would lose every short session. */
+        private fun slotMinutes(ms: Long): Double = Math.round(ms / 6000.0) / 10.0
+
+        /**
+         * The Screen Time payload. Days from [slotsFrom] on carry `slots`, also when empty: an
+         * empty list says the day had no use, no list says this payload does not cover it.
+         * [sequence] is taken from the counter by the sync that sends;
          * the preview passes null, because taking a number there would leave a gap in the
          * sequence a receiver sees, and looking is not sending. [appFilter] names the mode of the
          * app filter the days went through (ScreenTimeAppFilter.apply), never its packages: the
@@ -224,8 +256,10 @@ class ScreenTimeSyncManager(private val context: Context) {
             device: String,
             sequence: Long? = null,
             appFilter: AppFilterMode = AppFilterMode.ALL,
-            timezone: String = ZoneId.systemDefault().id
+            timezone: String = ZoneId.systemDefault().id,
+            slotsFrom: LocalDate? = null
         ): String {
+            val zone = ZoneId.of(timezone)
             val json = buildJsonObject {
                 put("timestamp", Instant.now().toString())
                 // The zone the days in screen_time were cut in, such as Europe/Amsterdam.
@@ -257,6 +291,34 @@ class ScreenTimeSyncManager(private val context: Context) {
                                         put("minutes", app.totalTimeMs / 60000)
                                         put("last_used", app.lastUsed.toString())
                                     })
+                                }
+                            }
+
+                            if (slotsFrom != null && !dayData.date.isBefore(slotsFrom)) {
+                                val slotLength = ScreenTimeSessions.SLOT_MS
+                                put("slot_minutes", slotLength / 60000)
+                                putJsonArray("slots") {
+                                    dayData.slots.forEach { slot ->
+                                        // Two apps side by side each count; a slot never holds more than its length.
+                                        val minutes = slotMinutes(minOf(slot.totalMs, slotLength))
+                                        if (minutes <= 0.0) return@forEach
+                                        add(buildJsonObject {
+                                            // An instant with the phone's offset, such as 2026-11-19T23:15:00+01:00.
+                                            put("start", slot.start.atZone(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                                            put("minutes", minutes)
+                                            putJsonArray("apps") {
+                                                slot.apps.forEach { app ->
+                                                    val appMinutes = slotMinutes(app.timeMs)
+                                                    if (appMinutes > 0.0) {
+                                                        add(buildJsonObject {
+                                                            put("package", app.packageName)
+                                                            put("minutes", appMinutes)
+                                                        })
+                                                    }
+                                                }
+                                            }
+                                        })
+                                    }
                                 }
                             }
                         })

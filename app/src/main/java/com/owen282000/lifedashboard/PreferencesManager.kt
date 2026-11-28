@@ -222,6 +222,7 @@ class PreferencesManager(context: Context) {
         private const val KEY_SCREENTIME_USE_DAY_BOUNDARY = "screentime_use_day_boundary"
         private const val KEY_SCREENTIME_APP_FILTER_MODE = "screentime_app_filter_mode"
         private const val KEY_SCREENTIME_APP_FILTER_PACKAGES = "screentime_app_filter_packages"
+        private const val KEY_SCREENTIME_SLOT_HISTORY_SENT = "screentime_slot_history_sent"
 
         // The webhook keys (addresses, headers, secrets, the destination lists) are in DestinationStore.
 
@@ -736,6 +737,17 @@ class PreferencesManager(context: Context) {
 
     fun setScreenTimeLastSyncTimestamp(timestamp: Long) {
         prefs.edit().putLong(KEY_SCREENTIME_LAST_SYNC_TS, timestamp).apply()
+    }
+
+    /**
+     * Whether a delivered Screen Time payload carried the slots of the whole week. False on an
+     * install that never sent them and after Send history, so the next payload carries all seven
+     * days; after that only today and yesterday go out (ScreenTimeSyncManager.slotsFrom).
+     */
+    fun isScreenTimeSlotHistorySent(): Boolean = prefs.getBoolean(KEY_SCREENTIME_SLOT_HISTORY_SENT, false)
+
+    fun setScreenTimeSlotHistorySent(sent: Boolean) {
+        prefs.edit().putBoolean(KEY_SCREENTIME_SLOT_HISTORY_SENT, sent).apply()
     }
 
     fun getScreenTimeDayBoundaryHour(): Int {
