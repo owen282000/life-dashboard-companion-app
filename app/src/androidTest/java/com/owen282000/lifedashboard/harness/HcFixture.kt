@@ -3,19 +3,34 @@ package com.owen282000.lifedashboard.harness
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
+import androidx.health.connect.client.records.ElevationGainedRecord
+import androidx.health.connect.client.records.ExerciseCompletionGoal
+import androidx.health.connect.client.records.ExercisePerformanceTarget
+import androidx.health.connect.client.records.ExerciseSegment
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.PlannedExerciseBlock
+import androidx.health.connect.client.records.PlannedExerciseSessionRecord
+import androidx.health.connect.client.records.PlannedExerciseStep
+import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.SpeedRecord
+import androidx.health.connect.client.records.StepsCadenceRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.WheelchairPushesRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
+import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Mass
+import androidx.health.connect.client.units.Power
 import androidx.health.connect.client.units.Velocity
 import com.owen282000.lifedashboard.HealthDataType
 import kotlinx.coroutines.runBlocking
@@ -68,6 +83,67 @@ class HcFixture(private val context: Context) {
         samples.last().first, offset(samples.last().first),
         samples.map { (time, metersPerSecond) -> SpeedRecord.Sample(time, Velocity.metersPerSecond(metersPerSecond)) },
         meta()
+    )
+
+    fun floorsClimbed(floors: Double, start: Instant, end: Instant): FloorsClimbedRecord =
+        FloorsClimbedRecord(start, offset(start), end, offset(end), floors, meta())
+
+    fun elevationGained(meters: Double, start: Instant, end: Instant): ElevationGainedRecord =
+        ElevationGainedRecord(start, offset(start), end, offset(end), Length.meters(meters), meta())
+
+    fun wheelchairPushes(count: Long, start: Instant, end: Instant): WheelchairPushesRecord =
+        WheelchairPushesRecord(start, offset(start), end, offset(end), count, meta())
+
+    fun power(samples: List<Pair<Instant, Double>>): PowerRecord = PowerRecord(
+        samples.first().first, offset(samples.first().first),
+        samples.last().first, offset(samples.last().first),
+        samples.map { (time, watts) -> PowerRecord.Sample(time, Power.watts(watts)) },
+        meta()
+    )
+
+    fun cyclingCadence(samples: List<Pair<Instant, Double>>): CyclingPedalingCadenceRecord = CyclingPedalingCadenceRecord(
+        samples.first().first, offset(samples.first().first),
+        samples.last().first, offset(samples.last().first),
+        samples.map { (time, rpm) -> CyclingPedalingCadenceRecord.Sample(time, rpm) },
+        meta()
+    )
+
+    fun stepsCadence(samples: List<Pair<Instant, Double>>): StepsCadenceRecord = StepsCadenceRecord(
+        samples.first().first, offset(samples.first().first),
+        samples.last().first, offset(samples.last().first),
+        samples.map { (time, rate) -> StepsCadenceRecord.Sample(time, rate) },
+        meta()
+    )
+
+    /** A planned run from [start] to [end]: a warm up, then [repeats] times a kilometre at a heart rate. */
+    fun plannedRun(start: Instant, end: Instant, repeats: Int): PlannedExerciseSessionRecord = PlannedExerciseSessionRecord(
+        startTime = start, startZoneOffset = offset(start), endTime = end, endZoneOffset = offset(end),
+        metadata = Metadata.manualEntry(),
+        blocks = listOf(
+            PlannedExerciseBlock(
+                repetitions = 1,
+                description = "Warm up",
+                steps = listOf(
+                    PlannedExerciseStep(
+                        ExerciseSegment.EXERCISE_SEGMENT_TYPE_RUNNING, PlannedExerciseStep.EXERCISE_PHASE_WARMUP,
+                        ExerciseCompletionGoal.DurationGoal(Duration.ofMinutes(10)), emptyList()
+                    )
+                )
+            ),
+            PlannedExerciseBlock(
+                repetitions = repeats,
+                steps = listOf(
+                    PlannedExerciseStep(
+                        ExerciseSegment.EXERCISE_SEGMENT_TYPE_RUNNING, PlannedExerciseStep.EXERCISE_PHASE_ACTIVE,
+                        ExerciseCompletionGoal.DistanceGoal(Length.meters(1000.0)),
+                        listOf(ExercisePerformanceTarget.HeartRateTarget(150.0, 165.0))
+                    )
+                )
+            )
+        ),
+        exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
+        title = "LdSuite tempo run",
+        notes = "Easy on the way out"
     )
 
     /** One minute of total calories from [start], the way Fitbit writes them. */

@@ -177,7 +177,7 @@ object DeletionTracking {
      * across every enabled type.
      *
      * The step runs before the first delivery and does one round trip to Health Connect per
-     * enabled type, up to 34. Warm, that is milliseconds each. A scheduled run that starts
+     * enabled type, up to 41. Warm, that is milliseconds each. A scheduled run that starts
      * while the phone is dozing can find the service cold and a call that does not return, and
      * a hang is not an exception, so without a bound the whole sync would sit there until
      * Android stopped the worker, which delivers nothing at all. A type that does not fit keeps
@@ -210,6 +210,12 @@ object DeletionTracking {
         HealthDataType.HEART_RATE -> "heart_rate"
         HealthDataType.DISTANCE -> "distance"
         HealthDataType.SPEED -> "speed"
+        HealthDataType.FLOORS_CLIMBED -> "floors_climbed"
+        HealthDataType.ELEVATION_GAINED -> "elevation_gained"
+        HealthDataType.WHEELCHAIR_PUSHES -> "wheelchair_pushes"
+        HealthDataType.POWER -> "power"
+        HealthDataType.CYCLING_PEDALING_CADENCE -> "cycling_pedaling_cadence"
+        HealthDataType.STEPS_CADENCE -> "steps_cadence"
         HealthDataType.ACTIVE_CALORIES -> "active_calories"
         HealthDataType.TOTAL_CALORIES -> "total_calories"
         HealthDataType.WEIGHT -> "weight"
@@ -221,6 +227,7 @@ object DeletionTracking {
         HealthDataType.RESPIRATORY_RATE -> "respiratory_rate"
         HealthDataType.RESTING_HEART_RATE -> "resting_heart_rate"
         HealthDataType.EXERCISE -> "exercise"
+        HealthDataType.PLANNED_EXERCISE -> "planned_exercise"
         HealthDataType.HYDRATION -> "hydration"
         HealthDataType.NUTRITION -> "nutrition"
         HealthDataType.MINDFULNESS -> "mindfulness"

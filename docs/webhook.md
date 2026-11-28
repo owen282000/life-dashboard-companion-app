@@ -41,7 +41,7 @@ The **Health** tab and the **Screen Time** tab each have their own list of webho
 | Server certificates | Optional, per https host, under **More > Advanced > Server certificates**: trust the CA certificates installed on the phone for that host (a private CA), or one certificate whose SHA-256 fingerprint you confirmed (self-signed). Both off by default; there is no switch that accepts any certificate. |
 | Transport | HTTPS. Plain `http://` is refused unless **Allow plain HTTP webhooks** is on. |
 
-`source` in the body says what kind of payload it is: `health_connect` or `screen_time`. A body with `"test": true` is a [test ping](#test-ping) and carries no data. The iOS app posts the same shape from Apple Health with `"source": "healthkit_ios"`, so one receiver can take both; its [payload reference](https://github.com/owen282000/life-dashboard-companion-app-ios/blob/main/docs/webhook.md) documents where it differs.
+`source` in the body says what kind of payload it is: `health_connect` or `screen_time`. A body with `"test": true` is a [test ping](#test-ping) and carries no data. The iOS app posts the same shape from Apple Health with `"source": "healthkit_ios"`, so one receiver can take both; its [payload reference](https://github.com/owen282000/life-dashboard-companion-app-ios/blob/main/docs/webhook.md) documents where it differs. The schema validates its payloads as well: besides the 41 types an Android phone sends, it declares the eight record keys only an iPhone sends (`activity_rings`, `time_in_daylight`, `walking_speed`, `walking_step_length`, `walking_asymmetry`, `walking_double_support`, `walking_steadiness` and `sleeping_wrist_temperature`) and `time_in_daylight_minutes` in `daily_totals`. An Android phone never sends those.
 
 ### Verifying the signature
 
@@ -199,15 +199,15 @@ One sync reads at most this many records per type into one payload, oldest chang
 
 | Types | Records per payload |
 |---|---|
-| Heart rate, speed, steps, total calories | 1000 |
+| Heart rate, speed, power, cycling and step cadence, steps, total calories | 1000 |
 | Heart rate variability, respiratory rate, skin temperature | 500 |
 | Every other type | 200 |
 
-Heart rate, speed and skin temperature count samples and keep each record whole, so the last record can take a payload past the cap. A type with more waiting is read again for another payload in the same sync, up to 8 payloads with records per sync; the rest follows on the next sync. A backfill sends as many payloads as a 3-day window needs, up to 400. All 34 types at their caps, with [record metadata](#record-metadata) on, come to a few megabytes. Allow at least 10 MB per request, in the framework and in any proxy in front of it (nginx allows 1 MB by default, through `client_max_body_size`). A 413 is a refusal of the payload (see above), so a body limit that is too low drops data after a week.
+Heart rate, speed, power, the two cadences and skin temperature count samples and keep each record whole, so the last record can take a payload past the cap. A type with more waiting is read again for another payload in the same sync, up to 8 payloads with records per sync; the rest follows on the next sync. A backfill sends as many payloads as a 3-day window needs, up to 400. All 41 types at their caps, with [record metadata](#record-metadata) on, come to a few megabytes. Allow at least 10 MB per request, in the framework and in any proxy in front of it (nginx allows 1 MB by default, through `client_max_body_size`). A 413 is a refusal of the payload (see above), so a body limit that is too low drops data after a week.
 
 ### Deduplication and ordering
 
-- **`uuid`** is Health Connect's own ID for a record and stays the same when the record is sent again. Store records keyed on it. The same record arrives again after a failed delivery, after a timeout, when its source edits it, and in a backfill. Heart rate and skin temperature records hold many samples, so each sample goes out with `<record id>#<epoch milliseconds>` as its `uuid`.
+- **`uuid`** is Health Connect's own ID for a record and stays the same when the record is sent again. Store records keyed on it. The same record arrives again after a failed delivery, after a timeout, when its source edits it, and in a backfill. Heart rate, speed, power, cadence and skin temperature records hold many samples, so each sample goes out with `<record id>#<epoch milliseconds>` as its `uuid`.
 - **`source`** is the package name of the app that wrote the record to Health Connect, such as `com.fitbit.FitbitMobile`. Phone and watch can each write their own copy of the same activity: use [daily totals](#daily-totals) instead of adding up records of different sources.
 - **`sequence`** only goes up per install, so a payload that arrives late after a newer one can be recognized, and a payload that arrives twice has the same number both times. Skip a Health Connect payload whose `sequence` you already applied: [buckets](#data-resolution) have no `uuid`, and one that is combined twice counts its samples twice. Do not skip a payload because its number is lower than one you applied: a late payload still holds records that no later payload repeats. See [Outbox and sequence](#outbox-and-sequence).
 
@@ -309,7 +309,14 @@ One table per group. Interval types carry `start_time` and `end_time`; instant t
 | `active_calories` | `calories` number, kcal | interval | sum |
 | `total_calories` | `calories` number, kcal | interval | sum |
 | `speed` | `meters_per_second` number | instant, one object per sample | average |
+| `floors_climbed` | `floors` number | interval | sum |
+| `elevation_gained` | `meters` number | interval | sum |
+| `wheelchair_pushes` | `count` integer | interval | sum |
+| `power` | `watts` number | instant, one object per sample | average |
+| `cycling_pedaling_cadence` | `rpm` number | instant, one object per sample | average |
+| `steps_cadence` | `steps_per_minute` number | instant, one object per sample | average |
 | `exercise` | `type` string, `duration_seconds` integer, optional `kcal` and `meters` numbers, optional `segments` and `laps` arrays | interval | no |
+| `planned_exercise` | `type` string, `duration_seconds` integer, `has_explicit_time` boolean, optional `blocks` array | interval | no |
 
 ```json
 "steps": [ { "count": 1234, "start_time": "2026-10-04T08:00:00Z", "end_time": "2026-10-04T09:00:00Z" } ],
@@ -321,6 +328,54 @@ One table per group. Interval types carry `start_time` and `end_time`; instant t
 ```
 
 A speed record in Health Connect holds many samples, like a heart rate record: each sample is its own object, with `<record id>#<epoch milliseconds>` as its `uuid`. Running and cycling apps write it during a workout, so the samples fall inside an `exercise` session.
+
+#### Floors climbed
+
+```json
+"floors_climbed": [ { "floors": 3, "start_time": "2026-11-14T07:00:00Z", "end_time": "2026-11-14T07:10:00Z", "uuid": "0d1f6c52-8a37-4e0b-b1c4-5f2a9e7d3c18", "source": "com.fitbit.FitbitMobile" } ]
+```
+
+`floors` is the number of floors climbed between `start_time` and `end_time`. It is a number, not an integer: Health Connect holds it as a decimal. The total per day is `floors_climbed` in [daily totals](#daily-totals).
+
+#### Elevation gained
+
+```json
+"elevation_gained": [ { "meters": 42.5, "start_time": "2026-11-14T07:00:00Z", "end_time": "2026-11-14T07:30:00Z" } ]
+```
+
+`meters` is the height climbed between `start_time` and `end_time`; descents do not subtract. The total per day is `elevation_gained_meters` in daily totals.
+
+#### Wheelchair pushes
+
+```json
+"wheelchair_pushes": [ { "count": 118, "start_time": "2026-11-14T07:00:00Z", "end_time": "2026-11-14T07:15:00Z" } ]
+```
+
+`count` is the number of pushes between `start_time` and `end_time`, the wheelchair counterpart of steps. The total per day is `wheelchair_pushes` in daily totals.
+
+#### Power
+
+```json
+"power": [ { "watts": 236.5, "time": "2026-11-14T07:02:00Z", "uuid": "5b9e2f70-3c1a-4d86-9f0e-7a4c2b1d8e63#1794639720000" } ]
+```
+
+One object per sample of a power record, like speed, with `<record id>#<epoch milliseconds>` as its `uuid`. A power meter on a bike or a running watch writes it during a workout.
+
+#### Cycling cadence
+
+```json
+"cycling_pedaling_cadence": [ { "rpm": 86, "time": "2026-11-14T07:02:00Z", "uuid": "a37c4e19-6b2d-4f05-8e1a-9d0c3b5f7a24#1794639720000" } ]
+```
+
+`rpm` is the pedalling cadence in revolutions per minute, one object per sample. Health Connect has no permission of its own for it: it is read with the permission for exercise sessions.
+
+#### Step cadence
+
+```json
+"steps_cadence": [ { "steps_per_minute": 168, "time": "2026-11-14T07:02:00Z", "uuid": "c84d1a3f-7e52-4b90-a6d3-1f8e0b2c9d57#1794639720000" } ]
+```
+
+`steps_per_minute` is the cadence while walking or running, one object per sample. It is read with the permission for steps.
 
 `exercise.type` is Health Connect's exercise type constant as a string of digits: `"56"` is running, `"79"` walking. The full list is in [`ExerciseSessionRecord`](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/ExerciseSessionRecord). Next to it, `name` is Health Connect's own name for that constant in lower case, such as `"running"`, `"strength_training"` or `"high_intensity_interval_training"`, so a receiver needs no lookup table; a type from a newer Health Connect than the app knows keeps its number and gets no `name`. `title` is what the user or the recording app called the session, such as `"Leg day"`, and is left out when it wrote none. The iOS app sends a name in `type` itself, such as `"running"`, from HealthKit's list, so the two apps' names do not always match.
 
@@ -335,6 +390,51 @@ A session carries what the app that recorded it wrote inside it, when it wrote a
     { "type": "44", "start_time": "2026-10-14T18:01:00Z", "end_time": "2026-10-14T18:04:00Z" }
   ] } ]
 ```
+
+#### Planned workouts
+
+```json
+"planned_exercise": [ { "type": "56", "name": "running", "title": "Tempo run", "notes": "Easy on the way out",
+  "start_time": "2026-11-16T17:30:00Z", "end_time": "2026-11-16T18:15:00Z", "duration_seconds": 2700, "has_explicit_time": true,
+  "uuid": "e15a7c08-2d4b-4f69-b3a1-6c9d0e8f2b74",
+  "blocks": [
+    { "repetitions": 1, "description": "Warm up", "steps": [
+      { "type": "46", "phase": "warmup", "completion_goal": { "type": "duration", "seconds": 600 } } ] },
+    { "repetitions": 4, "steps": [
+      { "type": "46", "phase": "active", "completion_goal": { "type": "distance", "meters": 1000 },
+        "performance_targets": [ { "type": "heart_rate", "min_bpm": 150, "max_bpm": 165 } ] },
+      { "type": "46", "phase": "recovery", "completion_goal": { "type": "duration", "seconds": 90 } } ] }
+  ] } ]
+```
+
+A workout a training app planned, from Health Connect's [`PlannedExerciseSessionRecord`](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/PlannedExerciseSessionRecord). `type` and `name` are those of `exercise`, and `title` and `notes` are left out when the app wrote none. Not every Health Connect has planned workouts yet; on a phone without them the permission is not offered and the type stays off.
+
+- `has_explicit_time` is false when the plan only names a day. `start_time` is then noon of that day on the phone and `end_time` the planned duration later, so use the date and `duration_seconds` and not the hour.
+- `completed_exercise_uuid` is the `uuid` of the `exercise` session that completed the plan, once the training app has linked one. A plan that was edited or completed arrives again under the same `uuid`.
+- `blocks` are the parts of the workout in order, each done `repetitions` times and made of `steps`. A step's `type` is Health Connect's [`ExerciseSegment`](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/ExerciseSegment) constant as a string of digits, as in an exercise session's `segments`, and `phase` is `warmup`, `active`, `rest`, `recovery`, `cooldown` or `unknown`. `description` is left out when the app wrote none, and `blocks` when the plan has none.
+- `completion_goal` says what ends the step, by its `type`:
+
+  | `type` | Carries |
+  |---|---|
+  | `distance` | `meters` |
+  | `duration` | `seconds` |
+  | `distance_and_duration` | `meters` and `seconds` |
+  | `steps` | `steps` |
+  | `repetitions` | `repetitions` |
+  | `active_calories`, `total_calories` | `calories`, in kcal |
+  | `manual`, `unknown` | nothing: the user ends the step, or Health Connect does not say |
+
+- `performance_targets` says what to hold during the step, and is left out when the step has none:
+
+  | `type` | Carries |
+  |---|---|
+  | `heart_rate` | `min_bpm` and `max_bpm` |
+  | `speed` | `min_meters_per_second` and `max_meters_per_second` |
+  | `power` | `min_watts` and `max_watts` |
+  | `cadence` | `min_per_minute` and `max_per_minute`, revolutions or steps |
+  | `weight` | `kilograms` |
+  | `rate_of_perceived_exertion` | `rpe`, 0 to 10 |
+  | `amrap`, `unknown` | nothing: as many repetitions as possible, or Health Connect does not say |
 
 ### Body
 
@@ -609,13 +709,13 @@ When several apps write the same activity to Health Connect (phone and watch, or
 
 ```json
 "daily_totals": [
-  { "date": "2026-10-03", "steps": 9874, "distance_meters": 7120.0, "active_calories": 498.4, "total_calories": 2390.1 },
-  { "date": "2026-10-04", "steps": 8421, "distance_meters": 6210.4, "active_calories": 412.0, "total_calories": 2231.5 }
+  { "date": "2026-10-03", "steps": 9874, "distance_meters": 7120.0, "active_calories": 498.4, "total_calories": 2390.1, "floors_climbed": 14, "elevation_gained_meters": 131.4 },
+  { "date": "2026-10-04", "steps": 8421, "distance_meters": 6210.4, "active_calories": 412.0, "total_calories": 2231.5, "floors_climbed": 9, "elevation_gained_meters": 86.0 }
 ]
 ```
 
 - A sync carries today and the two days before, each the phone's local day from midnight to midnight. Today's entry is a running total up to the moment of the sync; replace the stored day with each newer figure, newer meaning a higher `sequence` (see [Outbox and sequence](#outbox-and-sequence)).
-- Only enabled types appear: `steps`, `distance_meters` (meters), `active_calories` and `total_calories` (kcal). A day without any of them is left out.
+- Only enabled types appear: `steps`, `distance_meters` (meters), `active_calories` and `total_calories` (kcal), `floors_climbed`, `elevation_gained_meters` (meters) and `wheelchair_pushes`. A day without any of them is left out.
 - Every payload of one sync carries the same `daily_totals`. Deletion payloads and heartbeats carry none.
 - A backfill carries a total for every day its window touches, in every payload of the window, so a receiver that keeps history gets the real total for each past day. A day cut by a window boundary appears in both windows with the same figures.
 - **Daily totals in payload** under **More > Advanced** on the **Health** tab switches them off.
@@ -642,7 +742,7 @@ A bucketed series replaces its raw array under the same key, and the objects ins
 "_resolutions": { "heart_rate": "1m", "steps": "1h" }
 ```
 
-Measured values (heart rate, speed, heart rate variability, oxygen saturation, respiratory rate, skin temperature) are averaged into `avg`, with `min` and `max` kept, because an average alone cannot tell a night's sleep from a sprint. Accumulated quantities (steps, distance, active and total calories) are summed into `total` and carry no average. `avg`, `min`, `max` and `total` are numbers with a decimal point, even for steps. `sources` lists the apps whose records went in, and is left out when there are none. `_resolutions` names the window per bucketed series (`1m`, `5m`, `15m` or `1h`), so a receiver can store the data correctly without being configured separately.
+Measured values (heart rate, speed, power, cycling and step cadence, heart rate variability, oxygen saturation, respiratory rate, skin temperature) are averaged into `avg`, with `min` and `max` kept, because an average alone cannot tell a night's sleep from a sprint. Accumulated quantities (steps, distance, active and total calories, floors climbed, elevation gained, wheelchair pushes) are summed into `total` and carry no average. `avg`, `min`, `max` and `total` are numbers with a decimal point, even for steps. `sources` lists the apps whose records went in, and is left out when there are none. `_resolutions` names the window per bucketed series (`1m`, `5m`, `15m` or `1h`), so a receiver can store the data correctly without being configured separately.
 
 When you store buckets:
 
@@ -673,7 +773,7 @@ The app follows Health Connect's change feed and names the records that are gone
 ```
 
 - `type` is the payload key the record arrived under, so a receiver drops that `uuid` from that collection.
-- A heart rate, speed or skin temperature deletion names the record, while its samples arrived as `<record uuid>#<epoch millis>`: drop every sample whose `uuid` starts with that `uuid` followed by `#`.
+- A heart rate, speed, power, cadence or skin temperature deletion names the record, while its samples arrived as `<record uuid>#<epoch millis>`: drop every sample whose `uuid` starts with that `uuid` followed by `#`.
 - The field is absent when nothing was deleted. Deletions ride along on the first payload of a sync, and when nothing else changed they get a [deletion payload](#payload-overview) of their own.
 - The app never names a record as deleted that exists again, and never sends one `uuid` as a record and as a deletion in the same payload.
 
@@ -759,9 +859,9 @@ With **Record metadata in payload** on (**Health** tab, **More > Advanced**; off
 - `client_record_id` and `client_record_version` are the writing app's own ID and version for the record, when it gave them. A source that writes a record again under the same ID raises the version.
 - `recording_method` is `active` (a workout the user started), `automatic` (recorded in the background), `manual` (typed in) or `unknown`.
 - `device` is the device the source says it recorded on; `type` is one of `watch`, `phone`, `scale`, `ring`, `head_mounted`, `fitness_band`, `chest_strap`, `smart_display` or `unknown`.
-- `zone_offset` belongs to a record at one moment (a weight, a heart rate variability reading), `start_zone_offset` and `end_zone_offset` to a record over a period (steps, a night, a workout, and the heart rate, speed and skin temperature records whose samples are sent). They are the offsets the source wrote, such as `+02:00`, with `Z` for UTC. With them a receiver puts a record on the local day it happened on, even after traveling.
+- `zone_offset` belongs to a record at one moment (a weight, a heart rate variability reading), `start_zone_offset` and `end_zone_offset` to a record over a period (steps, a night, a workout, and the heart rate, speed, power, cadence and skin temperature records whose samples are sent). They are the offsets the source wrote, such as `+02:00`, with `Z` for UTC. With them a receiver puts a record on the local day it happened on, even after traveling.
 
-Anything Health Connect does not have is left out, so `metadata` holds at least `last_modified` and `recording_method`. Heart rate, speed and skin temperature samples carry the metadata of the record they belong to. Buckets carry none: a window has no single record. Records the app wrote itself through Receive never go out, with or without metadata. Metadata makes payloads larger, by roughly 150 to 250 bytes per record, which matters most for dense heart rate; [Data resolution](#data-resolution) is the way to keep those small.
+Anything Health Connect does not have is left out, so `metadata` holds at least `last_modified` and `recording_method`. Heart rate, speed, power, cadence and skin temperature samples carry the metadata of the record they belong to. Buckets carry none: a window has no single record. Records the app wrote itself through Receive never go out, with or without metadata. Metadata makes payloads larger, by roughly 150 to 250 bytes per record, which matters most for dense heart rate; [Data resolution](#data-resolution) is the way to keep those small.
 
 ### Diagnostics
 
@@ -792,7 +892,7 @@ A Health Connect payload with records, and the payload of an empty backfill wind
 |---|---|
 | `permission_granted` | Whether the app holds the read permission for the type |
 | `page_count` | Pages Health Connect returned |
-| `raw_record_count` | Records Health Connect returned for the read range (samples, for heart rate, speed and skin temperature) |
+| `raw_record_count` | Records Health Connect returned for the read range (samples, for heart rate, speed, power, the two cadences and skin temperature) |
 | `raw_min_time`, `raw_max_time` | Timestamp range of those records |
 | `raw_latest_modified_time` | Newest modification time among them |
 | `filtered_record_count` | Records newer than the watermark, that is, delivered in this payload |

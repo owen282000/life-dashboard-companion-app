@@ -2,6 +2,9 @@ package com.owen282000.lifedashboard
 
 import androidx.annotation.StringRes
 import androidx.health.connect.client.records.*
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.time.Duration
 import java.time.Instant
 import kotlin.reflect.KClass
@@ -17,6 +20,12 @@ enum class HealthDataType(@StringRes val displayNameRes: Int, val recordClass: K
     HEART_RATE(R.string.data_type_heart_rate, HeartRateRecord::class),
     DISTANCE(R.string.data_type_distance, DistanceRecord::class),
     SPEED(R.string.data_type_speed, SpeedRecord::class),
+    FLOORS_CLIMBED(R.string.data_type_floors_climbed, FloorsClimbedRecord::class),
+    ELEVATION_GAINED(R.string.data_type_elevation_gained, ElevationGainedRecord::class),
+    WHEELCHAIR_PUSHES(R.string.data_type_wheelchair_pushes, WheelchairPushesRecord::class),
+    POWER(R.string.data_type_power, PowerRecord::class),
+    CYCLING_PEDALING_CADENCE(R.string.data_type_cycling_pedaling_cadence, CyclingPedalingCadenceRecord::class),
+    STEPS_CADENCE(R.string.data_type_steps_cadence, StepsCadenceRecord::class),
     ACTIVE_CALORIES(R.string.data_type_active_calories, ActiveCaloriesBurnedRecord::class),
     TOTAL_CALORIES(R.string.data_type_total_calories, TotalCaloriesBurnedRecord::class),
     WEIGHT(R.string.data_type_weight, WeightRecord::class),
@@ -28,6 +37,7 @@ enum class HealthDataType(@StringRes val displayNameRes: Int, val recordClass: K
     RESPIRATORY_RATE(R.string.data_type_respiratory_rate, RespiratoryRateRecord::class),
     RESTING_HEART_RATE(R.string.data_type_resting_heart_rate, RestingHeartRateRecord::class),
     EXERCISE(R.string.data_type_exercise, ExerciseSessionRecord::class),
+    PLANNED_EXERCISE(R.string.data_type_planned_exercise, PlannedExerciseSessionRecord::class),
     HYDRATION(R.string.data_type_hydration, HydrationRecord::class),
     NUTRITION(R.string.data_type_nutrition, NutritionRecord::class),
     MINDFULNESS(R.string.data_type_mindfulness, MindfulnessSessionRecord::class),
@@ -83,6 +93,13 @@ data class HealthData(
     val ovulationTest: List<OvulationTestData> = emptyList(),
     val cervicalMucus: List<CervicalMucusData> = emptyList(),
     val sexualActivity: List<SexualActivityData> = emptyList(),
+    val floorsClimbed: List<FloorsClimbedData> = emptyList(),
+    val elevationGained: List<ElevationGainedData> = emptyList(),
+    val wheelchairPushes: List<WheelchairPushesData> = emptyList(),
+    val power: List<PowerData> = emptyList(),
+    val cyclingPedalingCadence: List<CyclingPedalingCadenceData> = emptyList(),
+    val stepsCadence: List<StepsCadenceData> = emptyList(),
+    val plannedExercise: List<PlannedExerciseData> = emptyList(),
     val diagnostics: Map<HealthDataType, TypeDiagnostics> = emptyMap(),
     /** How far each type was read, see [Watermark]; the sync watermark. */
     val watermarks: Map<HealthDataType, Watermark> = emptyMap(),
@@ -126,7 +143,7 @@ data class HealthData(
     val wholeCoverage: Map<HealthDataType, ReadCoverage> = emptyMap(),
     /**
      * Each delivered record's metadata by its Health Connect id, when the read was asked for it
-     * (P2-7). A heart rate, speed or skin temperature sample's uuid is `<record id>#<millis>`, so it
+     * (P2-7). A heart rate, speed, power, cadence or skin temperature sample's uuid is `<record id>#<millis>`, so it
      * looks up by the part before the `#`.
      */
     val recordMeta: Map<String, RecordMeta> = emptyMap()
@@ -578,8 +595,28 @@ data class DailyTotals(
     val steps: Long? = null,
     val distanceMeters: Double? = null,
     val activeCalories: Double? = null,
-    val totalCalories: Double? = null
-)
+    val totalCalories: Double? = null,
+    val floorsClimbed: Double? = null,
+    val elevationGainedMeters: Double? = null,
+    val wheelchairPushes: Long? = null
+) {
+    /** Whether the day holds any metric at all; a day without one is left out of the payload. */
+    val isEmpty: Boolean
+        get() = steps == null && distanceMeters == null && activeCalories == null && totalCalories == null &&
+            floorsClimbed == null && elevationGainedMeters == null && wheelchairPushes == null
+
+    /** The day as `daily_totals` carries it: the date, and each metric the day has. */
+    fun toJson(): JsonObject = buildJsonObject {
+        put("date", date)
+        steps?.let { put("steps", it) }
+        distanceMeters?.let { put("distance_meters", it) }
+        activeCalories?.let { put("active_calories", it) }
+        totalCalories?.let { put("total_calories", it) }
+        floorsClimbed?.let { put("floors_climbed", it) }
+        elevationGainedMeters?.let { put("elevation_gained_meters", it) }
+        wheelchairPushes?.let { put("wheelchair_pushes", it) }
+    }
+}
 
 /**
  * The whole local days a range touches, from the first one's midnight to the midnight after the
@@ -607,7 +644,8 @@ object WholeDays {
  */
 val HealthDataType.maxRecordsPerSync: Int
     get() = when (this) {
-        HealthDataType.HEART_RATE, HealthDataType.STEPS, HealthDataType.TOTAL_CALORIES, HealthDataType.SPEED -> 1000
+        HealthDataType.HEART_RATE, HealthDataType.STEPS, HealthDataType.TOTAL_CALORIES, HealthDataType.SPEED,
+        HealthDataType.POWER, HealthDataType.CYCLING_PEDALING_CADENCE, HealthDataType.STEPS_CADENCE -> 1000
         HealthDataType.HEART_RATE_VARIABILITY, HealthDataType.RESPIRATORY_RATE,
         HealthDataType.SKIN_TEMPERATURE -> 500
         else -> 200

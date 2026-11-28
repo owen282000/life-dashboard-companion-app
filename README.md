@@ -63,7 +63,7 @@ Your watch, ring or scale already writes to Health Connect. This app sends that 
 
 ## What you get
 
-- **34 Health Connect types.** Steps, sleep with stages, heart rate and HRV, speed, weight and body composition, blood pressure, glucose, workouts, nutrition, cycle tracking and more. Each type has its own switch.
+- **41 Health Connect types.** Steps, sleep with stages, heart rate and HRV, speed, weight and body composition, blood pressure, glucose, workouts, nutrition, cycle tracking and more. Each type has its own switch.
 - **Every record, with its source.** Every raw record goes out with the app that wrote it and an ID to deduplicate on, next to the day totals.
 - **All your history.** Backfill from 30 days up to 5 years, or everything Health Connect has, in one go. In Home Assistant each day lands on its own date.
 - **Screen time per app.** Foreground minutes for every app, with a day boundary you choose (say 04:00 for late nights) and a filter to leave apps out.
@@ -185,7 +185,7 @@ There are two ways in. Neither needs YAML.
 | | Life Dashboard integration | MQTT |
 |---|---|---|
 | Setup | Marketplace (HACS before 2026.11), then scan a QR code | Enter your broker |
-| Sensors | 27 of 34 types, plus screen time in total and per app | 25 of 34 types, without the last workout, plus screen time in total |
+| Sensors | 27 of 41 types, plus screen time in total and per app | 31 of 41 types, without the last workout, plus screen time in total |
 | History | Every day, as far back as Health Connect has data, through backfill | From the first sync on |
 | Sleep stages per night, and what you ate today | Yes | No |
 | Workouts and mindfulness | Minutes per day | No |
@@ -207,7 +207,7 @@ Keep it. It does presence, notifications and device sensors, and this app doesn'
 
 The Companion app also has Health Connect sensors, but with a different goal. Its [documentation](https://companion.home-assistant.io/docs/core/sensors) says "only the last 30 days of data is used", and each sensor shows the latest value. Since version 2026.11.1 that includes the sleep stages of your last night. Writing into Health Connect needs extra permissions that Google reviews, and the Companion app hasn't added it yet ([#6799](https://github.com/home-assistant/android/pull/6799), [#5650](https://github.com/home-assistant/android/issues/5650)). For screen time it has a last used app sensor, but no time per app.
 
-This app covers the health side in depth: 34 types instead of 25, full history in long-term statistics, writing back into Health Connect, and screen time per app. The [full comparison](docs/features.md#how-this-compares-to-the-home-assistant-companion-app) goes row by row.
+This app covers the health side in depth: 41 types instead of 25, full history in long-term statistics, writing back into Health Connect, and screen time per app. The [full comparison](docs/features.md#how-this-compares-to-the-home-assistant-companion-app) goes row by row.
 
 </details>
 

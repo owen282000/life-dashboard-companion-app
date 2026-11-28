@@ -36,14 +36,16 @@ enum class LDTab(@param:StringRes val label: Int, val accent: LDAccent) {
         }
 }
 
-/** How What to send groups the 34 types. LDRouteTest holds that it covers every type once. */
+/** How What to send groups the 41 types. LDRouteTest holds that it covers every type once. */
 @Serializable
 enum class LDTypeCategory(@param:StringRes val title: Int, val types: List<HealthDataType>) {
     Activity(
         R.string.ld_category_activity,
         listOf(
             HealthDataType.STEPS, HealthDataType.DISTANCE, HealthDataType.SPEED, HealthDataType.ACTIVE_CALORIES,
-            HealthDataType.TOTAL_CALORIES, HealthDataType.EXERCISE
+            HealthDataType.TOTAL_CALORIES, HealthDataType.FLOORS_CLIMBED, HealthDataType.ELEVATION_GAINED,
+            HealthDataType.WHEELCHAIR_PUSHES, HealthDataType.POWER, HealthDataType.CYCLING_PEDALING_CADENCE,
+            HealthDataType.STEPS_CADENCE, HealthDataType.EXERCISE, HealthDataType.PLANNED_EXERCISE
         )
     ),
     Body(

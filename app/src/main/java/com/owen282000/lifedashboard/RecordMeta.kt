@@ -10,8 +10,11 @@ import androidx.health.connect.client.records.BodyTemperatureRecord
 import androidx.health.connect.client.records.BodyWaterMassRecord
 import androidx.health.connect.client.records.BoneMassRecord
 import androidx.health.connect.client.records.CervicalMucusRecord
+import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.HeightRecord
@@ -24,6 +27,8 @@ import androidx.health.connect.client.records.MindfulnessSessionRecord
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.OvulationTestRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
+import androidx.health.connect.client.records.PlannedExerciseSessionRecord
+import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.RespiratoryRateRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
@@ -31,10 +36,12 @@ import androidx.health.connect.client.records.SexualActivityRecord
 import androidx.health.connect.client.records.SkinTemperatureRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.SpeedRecord
+import androidx.health.connect.client.records.StepsCadenceRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.WheelchairPushesRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import kotlinx.serialization.json.JsonObject
@@ -116,18 +123,25 @@ data class RecordMeta(
          */
         private fun offsets(record: Record): Offsets = when (record) {
             is ActiveCaloriesBurnedRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
+            is CyclingPedalingCadenceRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is DistanceRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
+            is ElevationGainedRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is ExerciseSessionRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
+            is FloorsClimbedRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is HeartRateRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is HydrationRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is MenstruationPeriodRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is MindfulnessSessionRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is NutritionRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
+            is PlannedExerciseSessionRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
+            is PowerRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is SkinTemperatureRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is SleepSessionRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is SpeedRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
+            is StepsCadenceRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is StepsRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is TotalCaloriesBurnedRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
+            is WheelchairPushesRecord -> Offsets(record.startZoneOffset, record.endZoneOffset, interval = true)
             is BasalBodyTemperatureRecord -> Offsets(record.zoneOffset, null, interval = false)
             is BasalMetabolicRateRecord -> Offsets(record.zoneOffset, null, interval = false)
             is BloodGlucoseRecord -> Offsets(record.zoneOffset, null, interval = false)

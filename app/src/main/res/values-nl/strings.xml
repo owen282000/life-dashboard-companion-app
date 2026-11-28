@@ -206,6 +206,12 @@
     <string name="data_type_heart_rate">Hartslag</string>
     <string name="data_type_distance">Afstand</string>
     <string name="data_type_speed">Snelheid</string>
+    <string name="data_type_floors_climbed">Beklommen verdiepingen</string>
+    <string name="data_type_elevation_gained">Hoogtemeters</string>
+    <string name="data_type_wheelchair_pushes">Rolstoelduwen</string>
+    <string name="data_type_power">Vermogen</string>
+    <string name="data_type_cycling_pedaling_cadence">Trapfrequentie fietsen</string>
+    <string name="data_type_steps_cadence">Stapfrequentie</string>
     <string name="data_type_active_calories">Actieve energie</string>
     <string name="data_type_total_calories">Totale energie</string>
     <string name="data_type_weight">Gewicht</string>
@@ -217,6 +223,7 @@
     <string name="data_type_respiratory_rate">Ademfrequentie</string>
     <string name="data_type_resting_heart_rate">Hartslag in rust</string>
     <string name="data_type_exercise">Work-outs</string>
+    <string name="data_type_planned_exercise">Geplande work-outs</string>
     <string name="data_type_hydration">Water</string>
     <string name="data_type_nutrition">Voeding</string>
     <string name="data_type_mindfulness">Mindfulness</string>
@@ -386,7 +393,7 @@
     <string name="onboarding_skip">Setup overslaan</string>
     <string name="onboarding_skip_destination">Dit stel ik later in</string>
     <string name="onboarding_step_of">Stap %1$d van %2$d</string>
-    <string name="onboarding_summary_all">alle 34</string>
+    <string name="onboarding_summary_all">alle 41</string>
     <string name="onboarding_summary_essentials">8 basistypes</string>
     <string name="onboarding_summary_later">nog geen</string>
     <string name="onboarding_summary_none">nog niet</string>
@@ -394,7 +401,7 @@
     <string name="onboarding_summary_types">Datatypes</string>
     <string name="onboarding_task_health">Geef Health Connect toestemming</string>
     <string name="onboarding_task_screen">Sta gebruikstoegang toe voor schermtijd</string>
-    <string name="onboarding_types_all">Alle 34 datatypes</string>
+    <string name="onboarding_types_all">Alle 41 datatypes</string>
     <string name="onboarding_types_all_desc">Alles wat Health Connect biedt, van stappen tot cyclustracking</string>
     <string name="onboarding_types_essentials">De basis</string>
     <string name="onboarding_types_essentials_desc">Stappen, slaap, hartslag, afstand, calorieën en gewicht</string>

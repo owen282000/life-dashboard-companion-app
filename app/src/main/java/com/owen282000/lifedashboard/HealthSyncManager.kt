@@ -2,8 +2,10 @@ package com.owen282000.lifedashboard
 
 import android.content.Context
 import android.os.Build
+import com.owen282000.lifedashboard.ActivityMetricsSupport.putActivityMetrics
 import com.owen282000.lifedashboard.ExerciseSupport.putExercise
 import com.owen282000.lifedashboard.NutritionSupport.putNutrition
+import com.owen282000.lifedashboard.PlannedExerciseSupport.putPlannedExercise
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -910,7 +912,10 @@ class HealthSyncManager(
                 data.hrv.size + data.menstruationPeriod.size + data.menstruationFlow.size +
                 data.basalMetabolicRate.size + data.vo2Max.size + data.skinTemperature.size + data.speed.size +
                 data.basalBodyTemperature.size + data.intermenstrualBleeding.size +
-                data.ovulationTest.size + data.cervicalMucus.size + data.sexualActivity.size
+                data.ovulationTest.size + data.cervicalMucus.size + data.sexualActivity.size +
+                data.floorsClimbed.size + data.elevationGained.size + data.wheelchairPushes.size +
+                data.power.size + data.cyclingPedalingCadence.size + data.stepsCadence.size +
+                data.plannedExercise.size
     }
 
     private fun isHealthDataEmpty(data: HealthData): Boolean {
@@ -926,7 +931,10 @@ class HealthSyncManager(
                 data.basalMetabolicRate.isEmpty() && data.vo2Max.isEmpty() &&
                 data.skinTemperature.isEmpty() && data.speed.isEmpty() && data.basalBodyTemperature.isEmpty() &&
                 data.intermenstrualBleeding.isEmpty() && data.ovulationTest.isEmpty() &&
-                data.cervicalMucus.isEmpty() && data.sexualActivity.isEmpty()
+                data.cervicalMucus.isEmpty() && data.sexualActivity.isEmpty() &&
+                data.floorsClimbed.isEmpty() && data.elevationGained.isEmpty() && data.wheelchairPushes.isEmpty() &&
+                data.power.isEmpty() && data.cyclingPedalingCadence.isEmpty() && data.stepsCadence.isEmpty() &&
+                data.plannedExercise.isEmpty()
     }
 
     /**
@@ -1118,6 +1126,15 @@ class HealthSyncManager(
         if (data.sexualActivity.isNotEmpty()) {
             syncCounts[HealthDataType.SEXUAL_ACTIVITY] = data.sexualActivity.size
         }
+        mapOf(
+            HealthDataType.FLOORS_CLIMBED to data.floorsClimbed.size,
+            HealthDataType.ELEVATION_GAINED to data.elevationGained.size,
+            HealthDataType.WHEELCHAIR_PUSHES to data.wheelchairPushes.size,
+            HealthDataType.POWER to data.power.size,
+            HealthDataType.CYCLING_PEDALING_CADENCE to data.cyclingPedalingCadence.size,
+            HealthDataType.STEPS_CADENCE to data.stepsCadence.size,
+            HealthDataType.PLANNED_EXERCISE to data.plannedExercise.size
+        ).forEach { (type, count) -> if (count > 0) syncCounts[type] = count }
     }
 
     private fun buildJsonPayload(
@@ -1164,13 +1181,7 @@ class HealthSyncManager(
 
             if (dailyTotals.isNotEmpty()) {
                 putJsonArray("daily_totals") {
-                    dailyTotals.forEach { day -> add(buildJsonObject {
-                        put("date", day.date)
-                        day.steps?.let { put("steps", it) }
-                        day.distanceMeters?.let { put("distance_meters", it) }
-                        day.activeCalories?.let { put("active_calories", it) }
-                        day.totalCalories?.let { put("total_calories", it) }
-                    }) }
+                    dailyTotals.forEach { day -> add(day.toJson()) }
                 }
             }
 
@@ -1565,6 +1576,16 @@ class HealthSyncManager(
                 }
             }
 
+            putActivityMetrics(healthData, resolved::isBucketed)
+
+            if (healthData.plannedExercise.isNotEmpty()) {
+                putJsonArray("planned_exercise") {
+                    healthData.plannedExercise.forEach { plan ->
+                        add(buildJsonObject { putPlannedExercise(plan, plan.uuid?.let { healthData.recordMeta[it] }?.toJson()) })
+                    }
+                }
+            }
+
             // Per-data-type read diagnostics, so the receiving server can see exactly what
             // Health Connect returned for each type (permission, pages read, record counts,
             // min/max timestamps, lastSync, errors). Helps diagnose stale/missing data.
@@ -1615,7 +1636,7 @@ class HealthSyncManager(
 
 /**
  * The record's `metadata` object (P2-7), when the read kept it: looked up by the record's id,
- * which for a heart rate, speed or skin temperature sample is the part of its uuid before the `#`.
+ * which for a heart rate, speed, power, cadence or skin temperature sample is the part of its uuid before the `#`.
  */
 private fun kotlinx.serialization.json.JsonObjectBuilder.putRecordMeta(data: HealthData, uuid: String) {
     data.recordMeta[uuid.substringBefore('#')]?.let { put("metadata", it.toJson()) }

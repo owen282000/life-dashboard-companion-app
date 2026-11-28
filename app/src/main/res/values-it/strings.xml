@@ -219,6 +219,12 @@
     <string name="data_type_heart_rate">Frequenza cardiaca</string>
     <string name="data_type_distance">Distanza</string>
     <string name="data_type_speed">Velocità</string>
+    <string name="data_type_floors_climbed">Piani saliti</string>
+    <string name="data_type_elevation_gained">Dislivello positivo</string>
+    <string name="data_type_wheelchair_pushes">Spinte in sedia a rotelle</string>
+    <string name="data_type_power">Potenza</string>
+    <string name="data_type_cycling_pedaling_cadence">Cadenza di pedalata</string>
+    <string name="data_type_steps_cadence">Cadenza dei passi</string>
     <string name="data_type_active_calories">Calorie attive bruciate</string>
     <string name="data_type_total_calories">Calorie totali bruciate</string>
     <string name="data_type_weight">Peso</string>
@@ -230,6 +236,7 @@
     <string name="data_type_respiratory_rate">Frequenza respiratoria</string>
     <string name="data_type_resting_heart_rate">Frequenza cardiaca a riposo</string>
     <string name="data_type_exercise">Sessioni di allenamento</string>
+    <string name="data_type_planned_exercise">Allenamenti pianificati</string>
     <string name="data_type_hydration">Idratazione</string>
     <string name="data_type_nutrition">Alimentazione</string>
     <string name="data_type_mindfulness">Mindfulness</string>
@@ -407,7 +414,7 @@
     <string name="onboarding_skip">Salta configurazione</string>
     <string name="onboarding_skip_destination">Lo configuro più tardi</string>
     <string name="onboarding_step_of">Passaggio %1$d di %2$d</string>
-    <string name="onboarding_summary_all">tutti i 34</string>
+    <string name="onboarding_summary_all">tutti i 41</string>
     <string name="onboarding_summary_essentials">8 essenziali</string>
     <string name="onboarding_summary_later">ancora nessuno</string>
     <string name="onboarding_summary_none">non ancora</string>
@@ -415,7 +422,7 @@
     <string name="onboarding_summary_types">Tipi di dati</string>
     <string name="onboarding_task_health">Concedi le autorizzazioni di Connessione Salute</string>
     <string name="onboarding_task_screen">Consenti l\'accesso ai dati di utilizzo per il tempo di utilizzo</string>
-    <string name="onboarding_types_all">Tutti i 34 tipi di dati</string>
+    <string name="onboarding_types_all">Tutti i 41 tipi di dati</string>
     <string name="onboarding_types_all_desc">Tutto ciò che offre Connessione Salute, dai passi al monitoraggio del ciclo</string>
     <string name="onboarding_types_essentials">Gli essenziali</string>
     <string name="onboarding_types_essentials_desc">Passi, sonno, frequenza cardiaca, distanza, calorie e peso</string>

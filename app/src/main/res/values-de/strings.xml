@@ -206,6 +206,12 @@
     <string name="data_type_heart_rate">Herzfrequenz</string>
     <string name="data_type_distance">Distanz</string>
     <string name="data_type_speed">Geschwindigkeit</string>
+    <string name="data_type_floors_climbed">Erklommene Stockwerke</string>
+    <string name="data_type_elevation_gained">Höhenmeter</string>
+    <string name="data_type_wheelchair_pushes">Rollstuhlschübe</string>
+    <string name="data_type_power">Leistung</string>
+    <string name="data_type_cycling_pedaling_cadence">Trittfrequenz beim Radfahren</string>
+    <string name="data_type_steps_cadence">Schrittfrequenz</string>
     <string name="data_type_active_calories">Aktivitätsenergie</string>
     <string name="data_type_total_calories">Gesamtenergie</string>
     <string name="data_type_weight">Gewicht</string>
@@ -217,6 +223,7 @@
     <string name="data_type_respiratory_rate">Atemfrequenz</string>
     <string name="data_type_resting_heart_rate">Ruheherzfrequenz</string>
     <string name="data_type_exercise">Trainings</string>
+    <string name="data_type_planned_exercise">Geplante Trainings</string>
     <string name="data_type_hydration">Wasser</string>
     <string name="data_type_nutrition">Ernährung</string>
     <string name="data_type_mindfulness">Achtsamkeit</string>
@@ -386,7 +393,7 @@
     <string name="onboarding_skip">Einrichtung überspringen</string>
     <string name="onboarding_skip_destination">Das richte ich später ein</string>
     <string name="onboarding_step_of">Schritt %1$d von %2$d</string>
-    <string name="onboarding_summary_all">alle 34</string>
+    <string name="onboarding_summary_all">alle 41</string>
     <string name="onboarding_summary_essentials">8 wesentliche</string>
     <string name="onboarding_summary_later">noch keine</string>
     <string name="onboarding_summary_none">noch nicht</string>
@@ -394,7 +401,7 @@
     <string name="onboarding_summary_types">Datentypen</string>
     <string name="onboarding_task_health">Health Connect-Berechtigungen erteilen</string>
     <string name="onboarding_task_screen">Nutzungszugriff für Bildschirmzeit erlauben</string>
-    <string name="onboarding_types_all">Alle 34 Datentypen</string>
+    <string name="onboarding_types_all">Alle 41 Datentypen</string>
     <string name="onboarding_types_all_desc">Alles, was Health Connect bietet, von Schritten bis Zyklustracking</string>
     <string name="onboarding_types_essentials">Das Wesentliche</string>
     <string name="onboarding_types_essentials_desc">Schritte, Schlaf, Herzfrequenz, Distanz, Kalorien und Gewicht</string>

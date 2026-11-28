@@ -207,6 +207,12 @@
     <string name="data_type_heart_rate">हृदय गति</string>
     <string name="data_type_distance">दूरी</string>
     <string name="data_type_speed">रफ़्तार</string>
+    <string name="data_type_floors_climbed">चढ़ी गई मंज़िलें</string>
+    <string name="data_type_elevation_gained">चढ़ाई की ऊँचाई</string>
+    <string name="data_type_wheelchair_pushes">व्हीलचेयर पुश</string>
+    <string name="data_type_power">पावर</string>
+    <string name="data_type_cycling_pedaling_cadence">साइकिलिंग कैडेंस</string>
+    <string name="data_type_steps_cadence">कदमों की कैडेंस</string>
     <string name="data_type_active_calories">ऐक्टिव कैलोरी</string>
     <string name="data_type_total_calories">कुल कैलोरी</string>
     <string name="data_type_weight">वज़न</string>
@@ -218,6 +224,7 @@
     <string name="data_type_respiratory_rate">सांस लेने की दर</string>
     <string name="data_type_resting_heart_rate">आराम के समय हृदय गति</string>
     <string name="data_type_exercise">कसरत के सेशन</string>
+    <string name="data_type_planned_exercise">नियोजित कसरत</string>
     <string name="data_type_hydration">हाइड्रेशन</string>
     <string name="data_type_nutrition">पोषण</string>
     <string name="data_type_mindfulness">माइंडफ़ुलनेस</string>
@@ -387,7 +394,7 @@
     <string name="onboarding_skip">सेटअप छोड़ें</string>
     <string name="onboarding_skip_destination">इसे बाद में सेट करें</string>
     <string name="onboarding_step_of">चरण %1$d/%2$d</string>
-    <string name="onboarding_summary_all">सभी 34</string>
+    <string name="onboarding_summary_all">सभी 41</string>
     <string name="onboarding_summary_essentials">8 ज़रूरी</string>
     <string name="onboarding_summary_later">अभी कोई नहीं</string>
     <string name="onboarding_summary_none">अभी नहीं</string>
@@ -395,7 +402,7 @@
     <string name="onboarding_summary_types">डेटा टाइप</string>
     <string name="onboarding_task_health">Health Connect की अनुमतियां दें</string>
     <string name="onboarding_task_screen">स्क्रीन टाइम के लिए इस्तेमाल का ऐक्सेस दें</string>
-    <string name="onboarding_types_all">सभी 34 डेटा टाइप</string>
+    <string name="onboarding_types_all">सभी 41 डेटा टाइप</string>
     <string name="onboarding_types_all_desc">Health Connect में मौजूद सब कुछ, क़दम से लेकर पीरियड ट्रैकिंग तक</string>
     <string name="onboarding_types_essentials">ज़रूरी टाइप</string>
     <string name="onboarding_types_essentials_desc">क़दम, नींद, हृदय गति, दूरी, कैलोरी और वज़न</string>
