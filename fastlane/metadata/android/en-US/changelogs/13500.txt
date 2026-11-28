@@ -1,0 +1,5 @@
+New
+- Screen Time also sends when the phone was in use: the time per quarter of an hour and per app, next to the totals per day. Apps you leave out under Apps to send are in no quarter.
+Fixed
+- A phone without a network, such as in airplane mode, no longer gets the notification that syncs keep failing. The data waits and goes out with the next sync on a network.
+Full release notes: https://github.com/owen282000/life-dashboard-companion-app/releases/tag/1.35.0
