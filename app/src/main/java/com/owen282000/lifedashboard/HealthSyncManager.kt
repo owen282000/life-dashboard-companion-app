@@ -233,7 +233,8 @@ class HealthSyncManager(
                     lastSyncTimestamps,
                     coveredUntil = enabledTypes.associateWith { preferencesManager.getHealthCoveredUntil(it) },
                     wholeWindows = ResolutionApplier.wholeRequests(resolutions, carried),
-                    includeMetadata = preferencesManager.includeRecordMetadata()
+                    includeMetadata = preferencesManager.includeRecordMetadata(),
+                    sendingTypes = enabledTypes
                 )
                 if (healthDataResult.isFailure) {
                     if (anyData) break
@@ -732,7 +733,8 @@ class HealthSyncManager(
                     windowEnd = windowEnd,
                     wholeWindows = wholeWindows,
                     windowFor = alignedWindows,
-                    includeMetadata = preferencesManager.includeRecordMetadata()
+                    includeMetadata = preferencesManager.includeRecordMetadata(),
+                    sendingTypes = enabledTypes
                 )
                 val healthData = readResult.getOrElse {
                     return failed(BackfillFailure.Read(it.message ?: it.javaClass.simpleName))

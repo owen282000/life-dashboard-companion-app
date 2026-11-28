@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- A workout carries its own active calories and distance. Each `exercise` session in the webhook payload has two new optional fields, `kcal` and `meters`: what the app that recorded the workout wrote between its start and end. Only that app counts, so a phone and a watch that both tracked the same run are not added up. `kcal` is sent while **Active calories** is switched on under **What to send**, and `meters` while **Distance** is; a type you switched off stays out of the workouts as well. A field is also left out when the app recorded none; a field is never 0. Receivers that do not know the fields can ignore them. See [webhook.md](docs/webhook.md#activity).
+
 ## [1.35.0] - 2026-11-29
 
 ### Added

@@ -362,8 +362,30 @@ data class ExerciseData(
     val segments: List<ExerciseSegmentData> = emptyList(),
     val laps: List<ExerciseLapData> = emptyList(),
     /** What the user or the recording app called the session, or null when it wrote nothing. */
-    val title: String? = null
+    val title: String? = null,
+    /**
+     * Active calories and distance the session's own app recorded between its start and end,
+     * see [ExerciseSupport.withTotals]. Null when the type is switched off, without the
+     * permission, without such records and for a total of 0.
+     */
+    val kcal: Double? = null,
+    val meters: Double? = null
 )
+
+/**
+ * What to total for one exercise session: the records [source] wrote between [start] and
+ * [end], active calories when [kcal] and distance when [meters].
+ */
+data class ExerciseTotalsQuery(
+    val start: Instant,
+    val end: Instant,
+    val source: String,
+    val kcal: Boolean,
+    val meters: Boolean
+)
+
+/** What Health Connect totals for one exercise session; null where it holds no record. */
+data class ExerciseTotals(val kcal: Double? = null, val meters: Double? = null)
 
 /**
  * One segment of an exercise session. [type] is Health Connect's ExerciseSegment constant (51 is

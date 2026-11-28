@@ -16,6 +16,7 @@ import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Percentage
 import androidx.health.connect.client.units.Pressure
+import com.owen282000.lifedashboard.ExerciseSupport.toAggregateRequest
 import com.owen282000.lifedashboard.ExerciseSupport.toExerciseData
 import com.owen282000.lifedashboard.NutritionSupport.toNutritionData
 import kotlinx.coroutines.withTimeoutOrNull
@@ -98,7 +99,13 @@ class HealthConnectManager(
          */
         windowFor: Map<HealthDataType, Pair<Instant, Instant>> = emptyMap(),
         /** Keep each delivered record's metadata for the payload (P2-7); see [HealthData.recordMeta]. */
-        includeMetadata: Boolean = false
+        includeMetadata: Boolean = false,
+        /**
+         * Every type switched on to be sent. More than [enabledTypes] in a pass that reads only
+         * the types still draining; a workout's own totals follow these switches, see
+         * [ExerciseSupport.totalsQuery].
+         */
+        sendingTypes: Set<HealthDataType> = enabledTypes
     ): Result<HealthData> {
         return try {
             diagnostics.clear()
@@ -151,7 +158,7 @@ class HealthConnectManager(
             val restingHeartRateData = if (HealthDataType.RESTING_HEART_RATE in enabledTypes)
                 readType(HealthDataType.RESTING_HEART_RATE) { readRestingHeartRateData(startOf(HealthDataType.RESTING_HEART_RATE), endTime, lastSyncTimestamps[HealthDataType.RESTING_HEART_RATE]) } else emptyList()
             val exerciseData = if (HealthDataType.EXERCISE in enabledTypes)
-                readType(HealthDataType.EXERCISE) { readExerciseData(startOf(HealthDataType.EXERCISE), endTime, lastSyncTimestamps[HealthDataType.EXERCISE]) } else emptyList()
+                readType(HealthDataType.EXERCISE) { readExerciseData(startOf(HealthDataType.EXERCISE), endTime, lastSyncTimestamps[HealthDataType.EXERCISE], grantedPermissions, sendingTypes) } else emptyList()
             val hydrationData = if (HealthDataType.HYDRATION in enabledTypes)
                 readType(HealthDataType.HYDRATION) { readHydrationData(startOf(HealthDataType.HYDRATION), endTime, lastSyncTimestamps[HealthDataType.HYDRATION]) } else emptyList()
             val nutritionData = if (HealthDataType.NUTRITION in enabledTypes)
@@ -880,9 +887,42 @@ class HealthConnectManager(
             .map { RestingHeartRateData(it.beatsPerMinute, it.time, it.metadata.dataOrigin.packageName, it.metadata.id) }
     }
 
-    private suspend fun readExerciseData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<ExerciseData> {
-        return readFiltered(HealthDataType.EXERCISE, ExerciseSessionRecord::class, startTime, endTime, lastSync) { it.endTime }
+    /**
+     * The sessions, each with the active calories and distance its own app recorded during it
+     * (see [ExerciseSupport.withTotals]): one aggregate call per delivered session, so at most
+     * [maxRecordsPerSync] per pass, and none when neither type is in [sendingTypes] with its
+     * permission.
+     */
+    private suspend fun readExerciseData(
+        startTime: Instant,
+        endTime: Instant,
+        lastSync: Watermark?,
+        grantedPermissions: Set<String>,
+        sendingTypes: Set<HealthDataType>
+    ): List<ExerciseData> {
+        val sessions = readFiltered(HealthDataType.EXERCISE, ExerciseSessionRecord::class, startTime, endTime, lastSync) { it.endTime }
             .map { it.toExerciseData() }
+        return try {
+            ExerciseSupport.withTotals(
+                sessions,
+                grantedPermissions,
+                sendingTypes,
+                withinBudget = { System.currentTimeMillis() - readStartedAt < READ_BUDGET_MS }
+            ) { query ->
+                val result = bounded("a workout's totals") { healthConnectClient.aggregate(query.toAggregateRequest()) }
+                ExerciseTotals(
+                    kcal = result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories,
+                    meters = result[DistanceRecord.DISTANCE_TOTAL]?.inMeters
+                )
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Only the quota gets here. The sessions are not delivered now, so they keep their
+            // place above the old watermark and the next sync reads them with their totals.
+            watermarks.remove(HealthDataType.EXERCISE)
+            throw e
+        }
     }
 
     private suspend fun readHydrationData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<HydrationData> {

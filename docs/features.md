@@ -42,7 +42,7 @@ The app reads 34 Health Connect data types. Each has its own switch and its own 
 | Activity | Active calories | Today's total |
 | Activity | Total calories | Today's total |
 | Activity | Speed | Latest value, in m/s |
-| Activity | Exercise sessions | Last workout, exercise today and yesterday (integration 0.10.0 and newer); time per day in the statistics |
+| Activity | Exercise sessions, each with the active calories and distance its app recorded | Last workout, exercise today and yesterday (integration 0.10.0 and newer); time per day in the statistics |
 | Body | Weight | Latest value |
 | Body | Height | Latest value |
 | Body | Body temperature | Latest value |
