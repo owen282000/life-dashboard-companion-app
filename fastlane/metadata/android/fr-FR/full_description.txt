@@ -6,7 +6,7 @@ Modifications et suppressions sont aussi envoyées, pas seulement les nouveaux e
 
 Home Assistant
 - Installez l’intégration Life Dashboard via la Marketplace ou HACS, puis scannez son code QR. Ni YAML ni broker.
-- 27 des 34 types et le temps d’écran deviennent des capteurs. Chaque jour de votre historique arrive à sa date dans les statistiques à long terme.
+- 27 des 41 types et le temps d’écran deviennent des capteurs. Chaque jour de votre historique arrive à sa date dans les statistiques à long terme.
 - Recevoir, avec l’intégration : les mesures d’une balance ou d’un tensiomètre dans Home Assistant peuvent être écrites dans Santé Connect, type par type.
 
 Webhooks et votre serveur
@@ -15,10 +15,10 @@ Webhooks et votre serveur
 - Nouvelles tentatives et file d’attente qui garde les synchros non livrées jusqu’au retour du serveur.
 
 MQTT
-- Avec MQTT Discovery, 25 des 34 types et le temps d’écran apparaissent comme capteurs d’un seul appareil, TLS et identifiants en option.
+- Avec MQTT Discovery, 31 des 41 types et le temps d’écran apparaissent comme capteurs d’un seul appareil, TLS et identifiants en option.
 
 Données à envoyer
-- 34 types, chacun avec son bouton et son autorisation : pas, distance, calories, sommeil avec phases, fréquence cardiaque, VFC, poids et composition corporelle, tension artérielle, glycémie, VO2 max, séances d’exercice, nutrition, suivi du cycle et plus.
+- 41 types, chacun avec son bouton et son autorisation : pas, distance, calories, sommeil avec phases, fréquence cardiaque, VFC, poids et composition corporelle, tension artérielle, glycémie, VO2 max, séances d’exercice, nutrition, suivi du cycle et plus.
 - Les totaux quotidiens viennent de Santé Connect : une marche enregistrée par téléphone et montre ne compte qu’une fois.
 - Rattrapage vers un webhook ou l’intégration : votre historique, de 30 jours à 5 ans ou tout ce que contient Santé Connect.
 

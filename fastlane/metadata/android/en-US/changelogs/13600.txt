@@ -1,0 +1,4 @@
+New
+- A workout carries its own active calories and distance, as the app that recorded it wrote them.
+- Seven more Health Connect types, 41 in total: floors climbed, elevation gained, wheelchair pushes, power, cycling cadence, step cadence and planned workouts. Each has its own switch under What to send and is off until you switch it on.
+Full release notes: https://github.com/owen282000/life-dashboard-companion-app/releases/tag/1.36.0

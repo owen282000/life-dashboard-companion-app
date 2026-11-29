@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-11-29
+
 ### Added
 
 - A workout carries its own active calories and distance. Each `exercise` session in the webhook payload has two new optional fields, `kcal` and `meters`: what the app that recorded the workout wrote between its start and end. Only that app counts, so a phone and a watch that both tracked the same run are not added up. `kcal` is sent while **Active calories** is switched on under **What to send**, and `meters` while **Distance** is; a type you switched off stays out of the workouts as well. A field is also left out when the app recorded none; a field is never 0. Receivers that do not know the fields can ignore them. See [webhook.md](docs/webhook.md#activity).
@@ -1238,7 +1240,8 @@ Details on the scheduling rules and the bucketed payload shape are in [docs/feat
 
 See the [GitHub Releases](https://github.com/owen282000/life-dashboard-companion-app/releases) for full notes. Highlights: HMAC payload signing and smart retries (1.4.x), menstruation data types and resilient reads (1.3.x), payload pagination and bounded batches (1.2.x), initial Health Connect and Screen Time sync (1.0.0).
 
-[Unreleased]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.35.0...HEAD
+[Unreleased]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.36.0...HEAD
+[1.36.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.35.0...1.36.0
 [1.35.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.34.0...1.35.0
 [1.34.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.33.0...1.34.0
 [1.33.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.32.0...1.33.0

@@ -6,7 +6,7 @@ Funktioniert mit jeder App, die in Health Connect schreibt, etwa Samsung Health,
 
 Home Assistant
 - Installiere die Life-Dashboard-Integration über den Marketplace oder HACS und scanne ihren QR-Code. Kein YAML, kein Broker.
-- 27 der 34 Typen und die Bildschirmzeit werden zu Sensoren. Jeder Tag deines Verlaufs landet mit seinem Datum in den Langzeitstatistiken.
+- 27 der 41 Typen und die Bildschirmzeit werden zu Sensoren. Jeder Tag deines Verlaufs landet mit seinem Datum in den Langzeitstatistiken.
 - Empfangen, mit der Integration: Messwerte von Waage oder Blutdruckmessgerät in Home Assistant können in Health Connect geschrieben werden, pro Typ, den du einschaltest.
 
 Webhooks und dein Server
@@ -15,10 +15,10 @@ Webhooks und dein Server
 - Wiederholungen und eine Warteschlange, die nicht zugestellte Syncs aufbewahrt, bis dein Server erreichbar ist.
 
 MQTT
-- Mit MQTT Discovery erscheinen 25 der 34 Typen und die Bildschirmzeit als Sensoren unter einem Gerät, TLS und Anmeldung optional.
+- Mit MQTT Discovery erscheinen 31 der 41 Typen und die Bildschirmzeit als Sensoren unter einem Gerät, TLS und Anmeldung optional.
 
 Was senden
-- 34 Typen, jeder mit eigenem Schalter und eigener Berechtigung: Schritte, Distanz, Kalorien, Schlaf mit Phasen, Herzfrequenz, HRV, Gewicht und Körperzusammensetzung, Blutdruck, Blutzucker, VO2max, Trainings, Ernährung, Zyklusprotokoll und mehr.
+- 41 Typen, jeder mit eigenem Schalter und eigener Berechtigung: Schritte, Distanz, Kalorien, Schlaf mit Phasen, Herzfrequenz, HRV, Gewicht und Körperzusammensetzung, Blutdruck, Blutzucker, VO2max, Trainings, Ernährung, Zyklusprotokoll und mehr.
 - Tagessummen kommen von Health Connect selbst, damit ein von Handy und Uhr aufgezeichneter Spaziergang nur einmal zählt.
 - Nachtragen an einen Webhook oder die Integration: dein Verlauf, von 30 Tagen bis 5 Jahren oder alles, was Health Connect hat.
 

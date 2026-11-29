@@ -6,7 +6,7 @@ Anche modifiche ed eliminazioni vengono inviate, non solo i nuovi record. Se una
 
 Home Assistant
 - Installa l'integrazione Life Dashboard dal Marketplace o da HACS e scansiona il suo codice QR. Niente YAML, niente broker.
-- 27 dei 34 tipi e il tempo di utilizzo diventano sensori. Ogni giorno del tuo storico arriva con la sua data nelle statistiche a lungo termine.
+- 27 dei 41 tipi e il tempo di utilizzo diventano sensori. Ogni giorno del tuo storico arriva con la sua data nelle statistiche a lungo termine.
 - Ricezione, con l'integrazione: le misurazioni di bilancia o misuratore di pressione in Home Assistant possono essere scritte in Connessione Salute, per ogni tipo che attivi.
 
 Webhook e il tuo server
@@ -15,10 +15,10 @@ Webhook e il tuo server
 - Nuovi tentativi e una coda che conserva le sincronizzazioni non consegnate finché il server non torna.
 
 MQTT
-- Con MQTT Discovery, 25 dei 34 tipi e il tempo di utilizzo appaiono come sensori di un solo dispositivo, TLS e accesso facoltativi.
+- Con MQTT Discovery, 31 dei 41 tipi e il tempo di utilizzo appaiono come sensori di un solo dispositivo, TLS e accesso facoltativi.
 
 Cosa inviare
-- 34 tipi, ognuno con interruttore e autorizzazione propri: passi, distanza, calorie, sonno con fasi, frequenza cardiaca, HRV, peso e composizione corporea, pressione sanguigna, glicemia, VO2 max, sessioni di allenamento, alimentazione, monitoraggio del ciclo e altro.
+- 41 tipi, ognuno con interruttore e autorizzazione propri: passi, distanza, calorie, sonno con fasi, frequenza cardiaca, HRV, peso e composizione corporea, pressione sanguigna, glicemia, VO2 max, sessioni di allenamento, alimentazione, monitoraggio del ciclo e altro.
 - I totali giornalieri vengono da Connessione Salute stessa, così una camminata registrata da telefono e orologio conta una volta sola.
 - Recupero dello storico verso un webhook o l'integrazione: da 30 giorni a 5 anni o tutto ciò che c'è in Connessione Salute.
 
