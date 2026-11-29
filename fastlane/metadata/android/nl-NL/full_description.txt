@@ -6,7 +6,7 @@ Wijzigingen en verwijderingen gaan ook mee, niet alleen nieuwe records. Kan een 
 
 Home Assistant
 - Installeer de Life Dashboard-integratie via de Marketplace of HACS en scan de QR-code die ze toont. Geen YAML, geen broker.
-- 27 van de 34 types en schermtijd worden sensoren. Elke dag van je geschiedenis komt op zijn eigen datum in de langetermijnstatistieken.
+- 27 van de 41 types en schermtijd worden sensoren. Elke dag van je geschiedenis komt op zijn eigen datum in de langetermijnstatistieken.
 - Ontvangen, met de integratie: metingen van een weegschaal of bloeddrukmeter in Home Assistant kunnen in Health Connect worden geschreven, per type dat je aanzet.
 
 Webhooks en je eigen server
@@ -15,10 +15,10 @@ Webhooks en je eigen server
 - Nieuwe pogingen, en een wachtrij die niet-afgeleverde syncs bewaart tot je server weer bereikbaar is.
 
 MQTT
-- Met MQTT Discovery verschijnen 25 van de 34 types en schermtijd als sensoren onder één apparaat, met TLS en inloggen als optie.
+- Met MQTT Discovery verschijnen 31 van de 41 types en schermtijd als sensoren onder één apparaat, met TLS en inloggen als optie.
 
 Wat versturen
-- 34 types, elk met een eigen schakelaar en een eigen toestemming: stappen, afstand, calorieën, slaap met fases, hartslag, HRV, gewicht en lichaamssamenstelling, bloeddruk, bloedsuikerspiegel, VO2max, work-outs, voeding, cyclus bijhouden en meer.
+- 41 types, elk met een eigen schakelaar en een eigen toestemming: stappen, afstand, calorieën, slaap met fases, hartslag, HRV, gewicht en lichaamssamenstelling, bloeddruk, bloedsuikerspiegel, VO2max, work-outs, voeding, cyclus bijhouden en meer.
 - Elk record noemt de app die het schreef. Dagtotalen komen van Health Connect zelf, zodat een wandeling die je telefoon en je horloge allebei vastleggen maar één keer telt.
 - Aanvullen naar een webhook of de integratie: je geschiedenis, van 30 dagen tot 5 jaar of alles wat Health Connect heeft.
 

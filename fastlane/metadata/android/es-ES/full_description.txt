@@ -6,7 +6,7 @@ Los cambios y las eliminaciones también se envían, no solo los registros nuevo
 
 Home Assistant
 - Instala la integración Life Dashboard desde el Marketplace o HACS y escanea su código QR. Sin YAML, sin broker.
-- 27 de los 34 tipos y el tiempo de pantalla se convierten en sensores. Cada día de tu historial llega con su fecha a las estadísticas a largo plazo.
+- 27 de los 41 tipos y el tiempo de pantalla se convierten en sensores. Cada día de tu historial llega con su fecha a las estadísticas a largo plazo.
 - Recibir, con la integración: las mediciones de una báscula o un tensiómetro en Home Assistant pueden escribirse en Health Connect, por cada tipo que actives.
 
 Webhooks y tu propio servidor
@@ -15,10 +15,10 @@ Webhooks y tu propio servidor
 - Reintentos y una cola de salida que guarda las sincronizaciones sin entregar hasta que tu servidor vuelva.
 
 MQTT
-- Con MQTT Discovery, 25 de los 34 tipos y el tiempo de pantalla aparecen como sensores en un solo dispositivo, con TLS e inicio de sesión opcionales.
+- Con MQTT Discovery, 31 de los 41 tipos y el tiempo de pantalla aparecen como sensores en un solo dispositivo, con TLS e inicio de sesión opcionales.
 
 Qué enviar
-- 34 tipos, cada uno con su interruptor y su permiso: pasos, distancia, calorías, sueño con fases, frecuencia cardíaca, VFC, peso y composición corporal, presión arterial, glucosa en sangre, VO2 máx., sesiones de ejercicio, nutrición, seguimiento del ciclo y más.
+- 41 tipos, cada uno con su interruptor y su permiso: pasos, distancia, calorías, sueño con fases, frecuencia cardíaca, VFC, peso y composición corporal, presión arterial, glucosa en sangre, VO2 máx., sesiones de ejercicio, nutrición, seguimiento del ciclo y más.
 - Los totales diarios vienen del propio Health Connect, para que una caminata registrada por tu teléfono y tu reloj cuente una sola vez.
 - Recuperación del historial hacia un webhook o la integración: de 30 días a 5 años o todo lo que tiene Health Connect.
 
