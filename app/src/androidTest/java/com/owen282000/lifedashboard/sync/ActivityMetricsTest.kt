@@ -42,6 +42,7 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
  * The seven types added after speed: floors climbed, elevation gained and
@@ -67,7 +68,10 @@ class ActivityMetricsTest {
 
     @Test
     fun floorsElevationAndPushesGoOutPerRecordAndPerDay() = runBlocking {
-        HcFixture.awayFromMidnight()
+        // The records start half an hour back and the test reads today's totals, so the whole
+        // half hour has to fall on today: waiting until 00:03 is not enough here.
+        val now = LocalDateTime.now()
+        assumeTrue("too close to midnight", now.hour >= 1 && now.isBefore(now.toLocalDate().atTime(23, 50)))
         val types = setOf(FLOORS_CLIMBED, ELEVATION_GAINED, WHEELCHAIR_PUSHES)
         TestSetup.health(receiver, types)
         fixture.assertNoForeignRecords(FloorsClimbedRecord::class, ElevationGainedRecord::class, WheelchairPushesRecord::class)
