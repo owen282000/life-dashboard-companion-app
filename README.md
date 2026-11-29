@@ -185,7 +185,7 @@ There are two ways in. Neither needs YAML.
 | | Life Dashboard integration | MQTT |
 |---|---|---|
 | Setup | Marketplace (HACS before 2026.11), then scan a QR code | Enter your broker |
-| Sensors | 27 of 41 types, plus screen time in total and per app | 31 of 41 types, without the last workout, plus screen time in total |
+| Sensors | 33 of 41 types, plus screen time in total and per app | 31 of 41 types, without the last workout, plus screen time in total |
 | History | Every day, as far back as Health Connect has data, through backfill | From the first sync on |
 | Sleep stages per night, and what you ate today | Yes | No |
 | Workouts and mindfulness | Minutes per day | No |
