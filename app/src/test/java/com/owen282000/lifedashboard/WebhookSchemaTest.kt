@@ -90,7 +90,7 @@ class WebhookSchemaTest {
             "walking_step_length":[{"meters":0.71,$stretch}],
             "walking_asymmetry":[{"percentage":2.5,$stretch}],
             "walking_double_support":[{"percentage":28.4,$stretch}],
-            "walking_steadiness":[{"percentage":86,"classification":"ok",$stretch},{"percentage":31.5,"classification":"very_low",$stretch}],
+            "walking_steadiness":[{"percentage":86,"classification":"ok",$stretch},{"percentage":31.5,"classification":"very_low",$stretch},{"percentage":86,$stretch}],
             "sleeping_wrist_temperature":[{"celsius":35.82,$stretch}],
             "daily_totals":[{"date":"2026-02-05","steps":8421,"distance_meters":6210.4,"active_calories":412.0,"total_calories":2231.5,"floors_climbed":14,"time_in_daylight_minutes":73.6}]
             """.trimIndent()
@@ -112,7 +112,6 @@ class WebhookSchemaTest {
             """"walking_asymmetry":[{"percentage":120,$stretch}]""",
             """"walking_double_support":[{"percentage":-1,$stretch}]""",
             """"walking_steadiness":[{"percentage":86,"classification":"fine",$stretch}]""",
-            """"walking_steadiness":[{"percentage":86,$stretch}]""",
             """"sleeping_wrist_temperature":[{"delta_celsius":0.3,$stretch}]""",
             """"daily_totals":[{"date":"2026-02-05","time_in_daylight_minutes":"73.6"}]"""
         )

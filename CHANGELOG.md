@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- [webhook-schema.json](docs/webhook-schema.json) is now the schema of the [Life Dashboard Protocol](https://github.com/owen282000/life-dashboard-protocol), where the webhook format is written down with numbered rules, test vectors and reference receivers. The copy here is that file unchanged, and CI checks it against the release named in its `$id`. It adds what the iPhone app sends that was missing here, `breathing_disturbances` and `source` and `uuid` on a sleep stage, and accepts `walking_steadiness` without `classification`, as the iPhone sends it for a value outside the known range. Its objects are open, because a receiver must ignore a field it does not know; the app's own tests close them again, so a key the protocol does not name still fails there. Nothing changes in what the app sends.
+
 ## [1.36.0] - 2026-11-29
 
 ### Added

@@ -183,9 +183,10 @@ android {
     }
 }
 
-// The instrumented suite validates every payload it receives against docs/webhook-schema.json.
-// The file is copied into the test APK's assets at build time rather than kept as a second copy,
-// so the documented schema stays the only one and a change to it is tested at once.
+// The instrumented suite validates every payload it receives against docs/webhook-schema.json,
+// the Life Dashboard Protocol's schema. The file is copied into the test APK's assets at build
+// time rather than kept as a second copy, so the documented schema stays the only one in this
+// repository and a change to it is tested at once.
 abstract class CopyWebhookSchema : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
