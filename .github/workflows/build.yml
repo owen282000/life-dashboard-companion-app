@@ -1,21 +1,12 @@
 name: Build APK
 
-# Not for changes to text alone. Unit tests read docs/webhook-schema.json, so that one still builds.
+# Runs on every pull request, so its jobs can be required checks. A change to text alone skips
+# them in the changes job below, and a skipped job counts as passed.
 on:
   push:
     branches: [main]
-    paths:
-      - '**'
-      - '!**.md'
-      - '!docs/**'
-      - 'docs/webhook-schema.json'
   pull_request:
     branches: [main]
-    paths:
-      - '**'
-      - '!**.md'
-      - '!docs/**'
-      - 'docs/webhook-schema.json'
   workflow_dispatch:
 
 permissions:
@@ -26,7 +17,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Whether anything but text changed. Unit tests read docs/webhook-schema.json, so that one
+  # counts as code.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] \
+            || ! git fetch --quiet --depth=1 origin "$BASE"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE" HEAD)
+          if echo "$files" | grep -qx 'docs/webhook-schema.json' || echo "$files" | grep -vE '\.md$|^docs/' | grep -q .; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -61,6 +83,16 @@ jobs:
           # Compose UI. This is the equivalent guard; it keeps new screens translatable.
           chmod +x scripts/check-hardcoded-strings.sh
           ./scripts/check-hardcoded-strings.sh
+      - name: Check that the schema is the protocol's
+        run: |
+          # docs/webhook-schema.json is a copy of the Life Dashboard Protocol's schema. Its $id
+          # names the release it came from, and the copy must be that file byte for byte.
+          url=$(jq -r '."$id"' docs/webhook-schema.json)
+          case "$url" in
+            https://raw.githubusercontent.com/owen282000/life-dashboard-protocol/*) ;;
+            *) echo "::error::docs/webhook-schema.json does not name a protocol release: $url"; exit 1 ;;
+          esac
+          curl -fsSL --retry 3 "$url" | cmp - docs/webhook-schema.json
       - name: Check for swallowed cancellations
         run: |
           # A catch-all in suspend code that does not rethrow CancellationException turns a
@@ -97,7 +129,11 @@ jobs:
   # The Play build (the `play` build type) is otherwise only built by hand for a release, so a
   # mistake in PlayApplication, proguard-play.pro or src/play/AndroidManifest.xml would first
   # show up then. This compiles it with R8 and lints it, unsigned: no secrets, nothing uploaded.
+  # On main only: it takes seven minutes and those files rarely change, so a mistake shows up
+  # at the merge rather than at the release.
   play:
+    needs: changes
+    if: github.event_name != 'pull_request' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -129,6 +165,8 @@ jobs:
   # Receive, WorkManager in test mode. Same script as locally (docs/building.md), on an
   # emulator named like the local AVD so the script's device check holds here too.
   instrumented:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:

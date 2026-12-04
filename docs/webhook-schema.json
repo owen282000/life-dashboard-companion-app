@@ -1,39 +1,47 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/owen282000/life-dashboard-companion-app/blob/main/docs/webhook-schema.json",
-  "title": "Life Dashboard webhook payload",
-  "description": "Every JSON body the app POSTs to a webhook: Health Connect payloads (source health_connect), Screen Time payloads (source screen_time), test pings (test: true) and the heartbeats of Receive. A record array is present only when it holds at least one record, so a payload never carries an empty one. Every record also carries source (the package that wrote it) and uuid (Health Connect's record id). The iOS app sends the same shape with source healthkit_ios; the keys only an iPhone sends (activity_rings, time_in_daylight, walking_speed, walking_step_length, walking_asymmetry, walking_double_support, walking_steadiness, sleeping_wrist_temperature and time_in_daylight_minutes in daily_totals) are declared here too, so one schema validates both apps' payloads. Field-by-field documentation is in webhook.md next to this file.",
+  "$id": "https://raw.githubusercontent.com/owen282000/life-dashboard-protocol/1.0.0/schema/payload.schema.json",
+  "title": "Life Dashboard Protocol 1.0.0: request body",
+  "description": "Every JSON body a sender POSTs to a receiver under the Life Dashboard Protocol 1.0: health payloads (source health_connect from Android, healthkit_ios from iOS), Screen Time payloads (source screen_time, Android only), test pings (test: true) and heartbeats (a writeback block and no records). One schema validates both apps' payloads; keys only one platform sends say so in their description. A record array is present only when it holds at least one record. Objects are open: a property this schema does not name validates, because a receiver must ignore fields and record types it does not know and a later minor version can add them. The enums list the values version 1.0 knows. The descriptions are informative: they give type, unit and platform, and spec/ in https://github.com/owen282000/life-dashboard-protocol decides, in particular spec/payload.md and spec/behaviour.md.",
   "type": "object",
   "properties": {
     "timestamp": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "description": "When the payload was built, in UTC"
     },
     "timezone": {
       "type": "string",
-      "description": "The phone's IANA time zone when the payload was built, such as \"Europe/Amsterdam\": the zone daily_totals and screen_time cut their days in. Every time in the payload is UTC; a record's zone_offset is the offset it was written in. Android 1.27.0 and later, iOS 1.9.0 and later; treat a missing one as unknown."
+      "description": "The phone's IANA time zone when the payload was built, such as \"Europe/Amsterdam\". iOS cuts the days of daily_totals and activity_rings in it; Android's days follow each record's own UTC offset, see spec/payload.md Conventions. Every time in the payload is UTC. Absent on test pings and heartbeats and on payloads of Android before 1.27.0 and iOS before 1.9.0."
     },
     "app_version": {
-      "type": "string"
+      "type": "string",
+      "description": "The sending app's version, such as \"1.36.0\""
     },
     "source": {
       "enum": [
         "health_connect",
         "healthkit_ios",
         "screen_time"
-      ]
+      ],
+      "description": "What kind of payload this is and which app built it: health_connect (Android, health data), healthkit_ios (iOS, health data) or screen_time (Android, screen time). A test ping names the section it tests."
+    },
+    "protocol": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "description": "Not sent by 1.x apps. A body of a later major version carries its protocol version, such as \"2.0\"; a body with a major other than 1 is not a 1.x payload. See spec/README.md, A later major version."
     },
     "device": {
       "type": "string",
-      "description": "Screen Time payloads only: the phone's manufacturer and model, such as \"Google Pixel 8\""
+      "description": "Android only. Screen Time payloads only: the phone's manufacturer and model, such as \"Google Pixel 8\""
     },
     "sequence": {
       "type": "integer",
-      "description": "Increases with every payload this install sends, health_connect and screen_time alike (one counter, so per source it can skip). A payload that arrives late after a newer one (refused with 400, 413 or 422 and offered again, or held in the outbox) still holds records that no later payload repeats, so apply its records, deduplicated on uuid, and use sequence only to settle conflicts: a record from a payload with a lower sequence than the one that named it in deleted_records stays deleted, and daily_totals for a date come from the payload with the highest sequence that carried that date. For screen_time the same holds per date: each payload re-sends a sliding week, so a late one can still hold the oldest date that no newer payload covers; keep the sequence that last wrote each date and apply a day only from a payload with a higher one. Optional: absent on test pings and Receive heartbeats, on screen_time payloads from 1.20.0 and older, and healthkit_ios may omit it, so treat a missing field as unknown rather than zero."
+      "description": "A counter per install that only goes up, taken when the payload is built and kept while it waits to be sent again. On Android health_connect and screen_time share the counter. It can start again from a low value after the app is reinstalled or its data cleared. Absent on test pings and heartbeats and on payloads of Android before 1.18.0 (Screen Time 1.21.0) and iOS before 1.6.0. How a receiver uses it: spec/behaviour.md, Sequence and ordering."
     },
     "deleted_records": {
       "type": "array",
-      "description": "Records Health Connect deleted since the previous sync. Absent when there are none. A receiver should drop the record with this uuid from the named collection.",
+      "description": "Records that were deleted on the phone. Absent when there are none. How to apply them: spec/behaviour.md, Deletions.",
       "items": {
         "type": "object",
         "properties": {
@@ -54,14 +62,14 @@
     },
     "deletions_unavailable": {
       "type": "array",
-      "description": "Payload keys of the types whose deletions this sync cannot vouch for: the change feed of the type expired (Health Connect forgets it after 30 days without a read), held more changes than one sync reads, could not be read, or did not answer within the deletion step's time limit (5 s per type, 20 s in total). Deletions of these types may be missing; reconcile them against a completed backfill window. Absent when every type could vouch for its deletions.",
+      "description": "Payload keys of the types whose deletions this payload cannot vouch for, for instance because the platform's change feed for the type expired or did not answer in time. Deletions of these types may be missing.",
       "items": {
         "type": "string"
       }
     },
     "records_outside_window": {
       "type": "object",
-      "description": "Per payload key, records that a source wrote or edited since the previous sync with a timestamp before the range this sync read (read_from in _diagnostics), so they are not in the payload: for instance a watch that uploads after more than a week away from the phone. A backfill of from to until sends them. Absent when there are none.",
+      "description": "Android only. Per payload key, records that a source wrote or edited since the previous sync with a timestamp before the range this sync read (read_from in _diagnostics), so they are not in the payload: for instance a watch that uploads after more than a week away from the phone. A backfill of from to until sends them. Absent when there are none.",
       "additionalProperties": {
         "type": "object",
         "properties": {
@@ -89,7 +97,7 @@
     },
     "test": {
       "const": true,
-      "description": "Present, and true, only on a test ping: a POST that proves the address and the secret work and carries no records, only timestamp, app_version, source and message besides. Sent by Test ping on the tabs, by the setup wizard and right after a QR pairing."
+      "description": "Present, and true, only on a test ping: a POST that proves the address and the secret work and carries no records, only timestamp, app_version, source, message and a writeback block with answer alone. Sent on request in the app and right after pairing."
     },
     "message": {
       "type": "string",
@@ -111,11 +119,11 @@
     },
     "window_complete": {
       "type": "boolean",
-      "description": "Backfill only: true on the last payload of a window, meaning every record the phone holds for that window has now been sent. A receiver may treat uuids it holds in that range that were not in the window as deleted. False means the window is not complete yet: either more payloads of it follow, or the backfill stopped at this window (a type could not be read, or the window needed more than 400 payloads) and sends it again from the start when it runs again. Never treat missing uuids as deleted on false."
+      "description": "Backfill only: true on the last payload of a window when every record the phone holds for that window, of every type the window read, has now been sent. False while more payloads of the window follow, or when the backfill stopped at this window and will send it again. Always false from iOS. What a receiver may conclude: spec/behaviour.md, Backfill."
     },
     "_diagnostics": {
       "type": "object",
-      "description": "Per payload key, what Health Connect returned for each type this payload read. Present on Health Connect payloads that carry records and on the payload of an empty backfill window; absent on Screen Time payloads, test pings, heartbeats and payloads that carry only deletions. A payload after the first of one sync has entries only for the types still draining a backlog.",
+      "description": "Android only. Per payload key, what Health Connect returned for each type this payload read. Present on Health Connect payloads that carry records and on the payload of an empty backfill window; absent on Screen Time payloads, test pings, heartbeats and payloads that carry only deletions. A payload after the first of one sync has entries only for the types still draining a backlog.",
       "additionalProperties": {
         "type": "object",
         "properties": {
@@ -191,7 +199,7 @@
           },
           "own_records_skipped": {
             "type": "integer",
-            "description": "Records this app wrote itself through Receive that were left out of the payload"
+            "description": "Records the app wrote itself from a signed answer (spec/answers.md) that were left out of the payload"
           },
           "read_from": {
             "type": [
@@ -215,18 +223,18 @@
     },
     "writeback": {
       "type": "object",
-      "description": "Health Connect payloads to the Life Dashboard integration only, when Receive is on: what the phone can write, and the outcome of what the integration sent last time. A test ping carries the block with answer alone. Absent on every other payload. The integration's response is described in webhook.md under Inbound.",
+      "description": "The request side of the optional signed answer protocol, described in spec/answers.md. On Android health payloads to the one receiver that answers: what the phone can write and the outcome of what the receiver sent last time. A test ping, from either app, carries the block with answer alone. Absent on every other payload. A receiver that does not implement answers ignores it.",
       "properties": {
         "answer": {
           "type": "string",
-          "description": "Optional, from 1.32.0: the form the app asks the integration's answer in. \"body\" asks for the answer as text inside the body with its signature next to it, for routes that drop the X-Signature header of an answer, such as Home Assistant Cloud. Other receivers ignore it"
+          "description": "The form the app asks the answer in. \"body\" asks for the answer as text inside the body with its signature next to it, for routes that drop the X-Signature header of an answer. Android 1.32.0 and later, iOS 1.13.0 and later."
         },
         "protocol": {
           "const": 1
         },
         "types": {
           "type": "array",
-          "description": "The types switched on and permitted; the integration sends readings of these only",
+          "description": "The types switched on and permitted; the receiver sends readings of these only",
           "items": {
             "enum": [
               "weight",
@@ -296,7 +304,7 @@
           "required": [
             "answer"
           ],
-          "additionalProperties": false
+          "additionalProperties": true
         }
       ]
     },
@@ -321,11 +329,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "Stable record id for server-side deduplication"
+                "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -375,7 +383,7 @@
               "sample_count",
               "total"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
       }
@@ -400,7 +408,7 @@
               "properties": {
                 "stage": {
                   "type": "string",
-                  "description": "On Android one of unknown, awake, sleeping, out_of_bed, light, deep, rem, awake_in_bed"
+                  "description": "Android: unknown, awake, sleeping, out_of_bed, light, deep, rem or awake_in_bed. iOS: unknown, awake, sleeping, light, deep, rem or in_bed, where in_bed is the time in bed around the stages and not a stage itself."
                 },
                 "start_time": {
                   "type": "string",
@@ -412,22 +420,32 @@
                 },
                 "duration_seconds": {
                   "type": "integer"
+                },
+                "uuid": {
+                  "type": "string",
+                  "description": "iOS only: the UUID of the stage's HealthKit sample. A sleep deletion from iOS names this uuid."
+                },
+                "source": {
+                  "type": "string",
+                  "description": "iOS only: the name of the app or device that wrote the stage's sample"
                 }
               },
               "required": [
                 "stage",
                 "start_time",
                 "end_time"
-              ]
-            }
+              ],
+              "additionalProperties": true
+            },
+            "description": "The stages of the session. Android sends an empty array for a session without stages."
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Id of the session. Android: Health Connect's record id. iOS: derived from the session's earliest stage; it stays the same while a night grows at its end and changes when an earlier stage appears or the earliest is deleted, see spec/behaviour.md, Sleep."
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -457,11 +475,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "<record id>#<sample time in epoch milliseconds>: one record holds many samples, and a deletion names the record id"
+                "description": "Android: <record id>#<sample time in epoch milliseconds>, since one Health Connect record holds many samples, and a deletion names the record id. iOS: the HealthKit sample's UUID."
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -518,7 +536,7 @@
               "min",
               "max"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
       }
@@ -544,11 +562,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "Stable record id for server-side deduplication"
+                "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -598,7 +616,7 @@
               "sample_count",
               "total"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
       }
@@ -621,11 +639,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "<record id>#<sample time in epoch milliseconds>: one record holds many samples, and a deletion names the record id"
+                "description": "<record id>#<sample time in epoch milliseconds>: one Health Connect record holds many samples, and a deletion names the record id"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -682,10 +700,11 @@
               "min",
               "max"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
-      }
+      },
+      "description": "Android only. Speed samples, as running and cycling apps write them during a workout. One object per sample."
     },
     "floors_climbed": {
       "type": "array",
@@ -709,11 +728,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "Stable record id for server-side deduplication"
+                "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -763,7 +782,7 @@
               "sample_count",
               "total"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
       }
@@ -790,11 +809,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "Stable record id for server-side deduplication"
+                "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -844,10 +863,11 @@
               "sample_count",
               "total"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
-      }
+      },
+      "description": "Android only. Elevation gained per record; descents do not subtract."
     },
     "wheelchair_pushes": {
       "type": "array",
@@ -871,11 +891,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "Stable record id for server-side deduplication"
+                "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -925,10 +945,11 @@
               "sample_count",
               "total"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
-      }
+      },
+      "description": "Android only. Wheelchair pushes per record."
     },
     "power": {
       "type": "array",
@@ -948,11 +969,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "<record id>#<sample time in epoch milliseconds>: one record holds many samples, and a deletion names the record id"
+                "description": "<record id>#<sample time in epoch milliseconds>: one Health Connect record holds many samples, and a deletion names the record id"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -1009,10 +1030,11 @@
               "min",
               "max"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
-      }
+      },
+      "description": "Android only. Power samples, as a power meter or running watch writes them during a workout. One object per sample."
     },
     "cycling_pedaling_cadence": {
       "type": "array",
@@ -1032,11 +1054,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "<record id>#<sample time in epoch milliseconds>: one record holds many samples, and a deletion names the record id"
+                "description": "<record id>#<sample time in epoch milliseconds>: one Health Connect record holds many samples, and a deletion names the record id"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -1093,10 +1115,11 @@
               "min",
               "max"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
-      }
+      },
+      "description": "Android only. Pedalling cadence samples. One object per sample."
     },
     "steps_cadence": {
       "type": "array",
@@ -1116,11 +1139,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "<record id>#<sample time in epoch milliseconds>: one record holds many samples, and a deletion names the record id"
+                "description": "<record id>#<sample time in epoch milliseconds>: one Health Connect record holds many samples, and a deletion names the record id"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -1177,10 +1200,11 @@
               "min",
               "max"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
-      }
+      },
+      "description": "Android only. Step cadence samples. One object per sample."
     },
     "active_calories": {
       "type": "array",
@@ -1203,11 +1227,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "Stable record id for server-side deduplication"
+                "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -1257,7 +1281,7 @@
               "sample_count",
               "total"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
       }
@@ -1283,11 +1307,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "Stable record id for server-side deduplication"
+                "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -1337,7 +1361,7 @@
               "sample_count",
               "total"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
       }
@@ -1356,11 +1380,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -1387,11 +1411,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -1421,11 +1445,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -1453,11 +1477,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -1487,11 +1511,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "Stable record id for server-side deduplication"
+                "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -1548,7 +1572,7 @@
               "min",
               "max"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
       }
@@ -1567,11 +1591,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -1601,11 +1625,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "Stable record id for server-side deduplication"
+                "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -1662,7 +1686,7 @@
               "min",
               "max"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
       }
@@ -1681,11 +1705,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -1705,7 +1729,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "Health Connect's ExerciseSessionRecord exercise type constant as a decimal string, such as \"56\" (running) or \"79\" (walking). The iOS app sends a name instead."
+            "description": "Android: Health Connect's ExerciseSessionRecord exercise type constant as a decimal string, such as \"56\" (running) or \"79\" (walking). iOS: the HealthKit activity in snake_case, such as \"running\". Every value: spec/exercise-types.md."
           },
           "name": {
             "type": "string",
@@ -1728,11 +1752,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -1740,16 +1764,16 @@
           "kcal": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "description": "Active calories of the session in kcal: what the app that wrote the session recorded between start_time and end_time, other apps left out. Rounded to 2 decimals. Left out when that app recorded none or the total is 0, when Active calories is switched off under What to send, or when the app may not read active calories."
+            "description": "Active energy of the session in kcal. Android: what the app that wrote the session recorded between start_time and end_time, rounded to 2 decimals. iOS: HealthKit's own figure for the workout. Left out when there is none, when the total is 0 on Android, or when the user does not send active calories; never 0."
           },
           "meters": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "description": "Distance of the session in meters: what the app that wrote the session recorded between start_time and end_time, other apps left out. Rounded to 3 decimals. Left out when that app recorded none or the total is 0, when Distance is switched off under What to send, or when the app may not read distance."
+            "description": "Distance of the session in meters. Android: what the app that wrote the session recorded between start_time and end_time, rounded to 3 decimals. iOS: the workout's distance of the kind that belongs to the activity. Left out when there is none, when the total is 0 on Android, or when the user does not send distance; never 0."
           },
           "segments": {
             "type": "array",
-            "description": "What the recording app wrote inside the session, one object per exercise or set. Left out when it wrote none. Android only.",
+            "description": "Android only. What the recording app wrote inside the session, one object per exercise or set. Left out when it wrote none.",
             "items": {
               "type": "object",
               "properties": {
@@ -1781,7 +1805,7 @@
           },
           "laps": {
             "type": "array",
-            "description": "The session's laps as the recording app wrote them. Left out when it wrote none. Android only.",
+            "description": "Android only. The session's laps as the recording app wrote them. Left out when it wrote none.",
             "items": {
               "type": "object",
               "properties": {
@@ -1816,7 +1840,7 @@
     },
     "planned_exercise": {
       "type": "array",
-      "description": "Workouts a training app planned, from Health Connect's PlannedExerciseSessionRecord. Android only.",
+      "description": "Android only. Workouts a training app planned, from Health Connect's PlannedExerciseSessionRecord.",
       "items": {
         "type": "object",
         "properties": {
@@ -1857,11 +1881,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2045,11 +2069,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2294,11 +2318,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2336,11 +2360,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2367,11 +2391,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2398,11 +2422,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2429,11 +2453,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2444,7 +2468,8 @@
           "time"
         ],
         "additionalProperties": true
-      }
+      },
+      "description": "Android only. Bone mass."
     },
     "body_water_mass": {
       "type": "array",
@@ -2460,11 +2485,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2475,7 +2500,8 @@
           "time"
         ],
         "additionalProperties": true
-      }
+      },
+      "description": "Android only. Body water mass."
     },
     "heart_rate_variability": {
       "type": "array",
@@ -2494,11 +2520,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "Stable record id for server-side deduplication"
+                "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -2555,7 +2581,7 @@
               "min",
               "max"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
       }
@@ -2575,11 +2601,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2611,11 +2637,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2642,11 +2668,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2657,7 +2683,8 @@
           "time"
         ],
         "additionalProperties": true
-      }
+      },
+      "description": "Android only. Basal metabolic rate."
     },
     "vo2_max": {
       "type": "array",
@@ -2673,11 +2700,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2710,11 +2737,11 @@
               },
               "source": {
                 "type": "string",
-                "description": "Package name of the app that wrote the record to Health Connect"
+                "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
               },
               "uuid": {
                 "type": "string",
-                "description": "<record id>#<sample time in epoch milliseconds>: one record holds many samples, and a deletion names the record id"
+                "description": "<record id>#<sample time in epoch milliseconds>: one Health Connect record holds many samples, and a deletion names the record id"
               },
               "metadata": {
                 "$ref": "#/definitions/recordMetadata"
@@ -2771,10 +2798,11 @@
               "min",
               "max"
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
-      }
+      },
+      "description": "Android only. Skin temperature as a change against a baseline. One object per sample."
     },
     "basal_body_temperature": {
       "type": "array",
@@ -2790,11 +2818,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2818,11 +2846,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2854,11 +2882,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2901,11 +2929,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -2937,11 +2965,11 @@
           },
           "source": {
             "type": "string",
-            "description": "Package name of the app that wrote the record to Health Connect"
+            "description": "What wrote the record: on Android the package name of the app that wrote it to Health Connect, on iOS the name Apple Health gives the app or device (HKSource.name)"
           },
           "uuid": {
             "type": "string",
-            "description": "Stable record id for server-side deduplication"
+            "description": "Stable record id, the key to deduplicate on: Health Connect's record id on Android, the HealthKit sample's UUID on iOS"
           },
           "metadata": {
             "$ref": "#/definitions/recordMetadata"
@@ -3217,7 +3245,7 @@
               "low",
               "very_low"
             ],
-            "description": "The level Apple Health names the score by"
+            "description": "The level Apple Health names the score by. Left out for a score HealthKit cannot place."
           },
           "start_time": {
             "type": "string",
@@ -3238,7 +3266,6 @@
         },
         "required": [
           "percentage",
-          "classification",
           "start_time",
           "end_time"
         ],
@@ -3280,13 +3307,49 @@
         "additionalProperties": true
       }
     },
+    "breathing_disturbances": {
+      "type": "array",
+      "description": "iOS only, on iOS 18 and later. Breathing disturbances an Apple Watch estimated over a night's sleep, one record per night.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Breathing disturbances per hour of sleep, as HealthKit stores the figure: a rate, not a number of events, rounded to 2 decimals. A night without any is 0."
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "Name of the app or device that wrote the sample to Apple Health"
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The HealthKit sample's UUID, stable for the life of the record"
+          }
+        },
+        "required": [
+          "count",
+          "start_time",
+          "end_time"
+        ],
+        "additionalProperties": true
+      }
+    },
     "app_filter": {
       "type": "string",
       "enum": [
         "blocklist",
         "allowlist"
       ],
-      "description": "Screen Time payloads only, and only with an app filter on: the apps array of each day is a selection, and filtered_screen_time_minutes its sum"
+      "description": "Android only. Screen Time payloads only, and only with an app filter on: the apps array of each day is a selection, and filtered_screen_time_minutes its sum"
     },
     "screen_time": {
       "type": "array",
@@ -3344,7 +3407,7 @@
           },
           "slots": {
             "type": "array",
-            "description": "The day's foreground time per quarter of an hour, oldest first, only the quarters with use. Today and yesterday on every sync; after days without a delivered payload every day from the last one whose slots were delivered, at most seven; all seven on the first sync after the update to 1.35.0 and on the first one after Send history. An empty array means no use that day; a day without the key is not covered by this payload. Android 1.35.0 and later",
+            "description": "The day's foreground time per quarter of an hour, oldest first, only the quarters with use. Today and yesterday on every sync; after days without a delivered payload every day from the last one whose slots were delivered, at most seven; all seven on the first sync of an install and on the first one after a backfill was started. An empty array means no use that day; a day without the key is not covered by this payload. Android 1.35.0 and later",
             "items": {
               "type": "object",
               "properties": {
@@ -3395,40 +3458,46 @@
         ],
         "additionalProperties": true
       },
-      "description": "Screen Time payloads only: the last 7 days, one entry per day. Store per date and apply a day only from a payload with a higher sequence than the one that last wrote it. From 1.35.0 some days also carry slots, the use per quarter of an hour."
+      "description": "Android only, Screen Time payloads: the last 7 days, one entry per day. Store per date and apply a day only from a payload with a higher sequence than the one that last wrote it. Some days also carry slots, the use per quarter of an hour (Android 1.35.0 and later)."
     },
     "daily_totals": {
       "type": "array",
-      "description": "Per local day, totals from Health Connect's aggregate API, which deduplicates overlapping sources (phone plus watch). Ordinary syncs carry today and the two days before, today's entry being a running total; a backfill carries every day its window touches. Store per date and let the payload with the highest sequence that carried that date win. Absent when switched off in the app.",
+      "description": "Per local day, totals the platform computed itself (Health Connect's aggregate API, HealthKit's statistics queries), which count overlapping sources such as a phone and a watch once. Ordinary syncs carry today and the two days before, today's entry being a running total; a backfill carries the days of its window. A field without data, or whose query failed on iOS, is left out. Absent when switched off in the app, and on payloads that carry only deletions. How to merge: spec/behaviour.md, Daily totals.",
       "items": {
         "type": "object",
         "properties": {
           "date": {
             "type": "string",
             "format": "date",
-            "description": "The phone's local day, midnight to midnight"
+            "description": "A local day, midnight to midnight, see spec/payload.md Conventions"
           },
           "steps": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Steps in the day"
           },
           "distance_meters": {
-            "type": "number"
+            "type": "number",
+            "description": "Distance in the day, in meters"
           },
           "active_calories": {
-            "type": "number"
+            "type": "number",
+            "description": "Active energy in the day, in kcal"
           },
           "total_calories": {
-            "type": "number"
+            "type": "number",
+            "description": "Total energy in the day, in kcal. On iOS resting plus active energy, only sent on days with resting energy."
           },
           "floors_climbed": {
             "type": "number",
             "description": "Floors climbed in the day. From an iPhone the day's flights climbed, a whole number."
           },
           "elevation_gained_meters": {
-            "type": "number"
+            "type": "number",
+            "description": "Android only: elevation gained in the day, in meters"
           },
           "wheelchair_pushes": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Android only: wheelchair pushes in the day"
           },
           "time_in_daylight_minutes": {
             "type": "number",
@@ -3439,7 +3508,7 @@
         "required": [
           "date"
         ],
-        "additionalProperties": false
+        "additionalProperties": true
       }
     },
     "_resolutions": {
@@ -3465,7 +3534,7 @@
   "definitions": {
     "recordMetadata": {
       "type": "object",
-      "description": "Health Connect's metadata of the record, when Record metadata is on in the app (off by default). Fields Health Connect did not have are absent. Buckets carry none.",
+      "description": "Android only. Health Connect's metadata of the record, when Record metadata is on in the app (off by default). Fields Health Connect did not have are absent. Buckets carry none.",
       "properties": {
         "last_modified": {
           "type": "string",
@@ -3513,7 +3582,7 @@
               ]
             }
           },
-          "additionalProperties": false
+          "additionalProperties": true
         },
         "zone_offset": {
           "type": "string",
@@ -3532,7 +3601,7 @@
         "last_modified",
         "recording_method"
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   }
 }

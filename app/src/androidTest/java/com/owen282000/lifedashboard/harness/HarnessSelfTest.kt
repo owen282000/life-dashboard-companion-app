@@ -58,6 +58,19 @@ class HarnessSelfTest {
     }
 
     /**
+     * The protocol's schema is open, so a receiver can ignore what it does not know. The suite
+     * closes it: a key the protocol does not name, at the top or in a record, fails here.
+     */
+    @Test
+    fun schemaRejectsAKeyTheProtocolDoesNotName() {
+        val top = """{"timestamp":"2026-09-26T10:00:00Z","app_version":"1.20.0","source":"health_connect","stpes":[]}"""
+        assertTrue(Schema.errors(top, "selftest-unknown-top").isNotEmpty())
+        val record = """{"timestamp":"2026-09-26T10:00:00Z","app_version":"1.20.0","source":"health_connect",""" +
+            """"steps":[{"count":10,"start_time":"2026-09-26T09:00:00Z","end_time":"2026-09-26T10:00:00Z","cuont":10}]}"""
+        assertTrue(Schema.errors(record, "selftest-unknown-record").isNotEmpty())
+    }
+
+    /**
      * Seam 1 end to end: the app's own HealthConnectManager, handed a client that holds the
      * permission lookup, hangs until its caller gives up, and gives up promptly.
      */
