@@ -100,34 +100,31 @@ Life Dashboard is two apps, three places for the data to go and a set of cards f
 
 <p align="center">
   <b>On your phone</b><br>
-  <picture><source media="(prefers-color-scheme: light)" srcset="docs/family/android-here-light.png"><img src="docs/family/android-here-dark.png" alt="Android app, you're here: Health Connect and screen time, on Google Play and F-Droid" width="198"></picture>
-  <a href="https://github.com/owen282000/life-dashboard-companion-app-ios"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/ios-light.png"><img src="docs/family/ios-dark.png" alt="iPhone app: Apple Health, on the App Store, or build it yourself" width="198"></picture></a>
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/family/android-here-light.png"><img src="docs/family/android-here-dark.png" alt="Android app, you're here: Health Connect and screen time, on Google Play and F-Droid" width="150"></picture>
+  <a href="https://github.com/owen282000/life-dashboard-companion-app-ios"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/ios-light.png"><img src="docs/family/ios-dark.png" alt="iPhone app: Apple Health and your watch, on the App Store" width="150"></picture></a>
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: light)" srcset="docs/family/arrow-light.png"><img src="docs/family/arrow-dark.png" alt="" width="20"></picture><br>
-  <sub>sends your data to</sub>
+  <a href="https://github.com/owen282000/life-dashboard-protocol"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/wire-light.png"><img src="docs/family/wire-dark.png" alt="Life Dashboard Protocol" width="195"></picture></a><br>
+  <sub>one open, signed payload, so anything can receive it</sub>
 </p>
 
 <p align="center">
   <b>Where the data goes</b><br>
-  <a href="https://github.com/owen282000/life-dashboard-stack"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/stack-light.png"><img src="docs/family/stack-dark.png" alt="Grafana stack: Postgres and Grafana dashboards, with Docker Compose or Helm" width="168"></picture></a>
-  <a href="https://github.com/owen282000/life-dashboard-ha"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/ha-light.png"><img src="docs/family/ha-dark.png" alt="Home Assistant: the integration, with sensors and all your history, in the Marketplace (HACS)" width="168"></picture></a>
-  <a href="https://owen282000.com/life-dashboard/health-connect-webhook/"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/own-server-light.png"><img src="docs/family/own-server-dark.png" alt="Your own server: MQTT or any webhook, such as n8n or Node-RED, guide on owen282000.com" width="168"></picture></a>
+  <a href="https://github.com/owen282000/life-dashboard-ha"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/ha-light.png"><img src="docs/family/ha-dark.png" alt="Home Assistant: the integration, with sensors and all your history, in the Marketplace (HACS)" width="150"></picture></a>
+  <a href="https://github.com/owen282000/life-dashboard-stack"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/stack-light.png"><img src="docs/family/stack-dark.png" alt="Grafana stack: Postgres, dashboards and MCP, with Docker" width="150"></picture></a>
+  <a href="https://owen282000.com/life-dashboard/health-connect-webhook/"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/own-server-light.png"><img src="docs/family/own-server-dark.png" alt="Your own server: any webhook, or MQTT, guide on owen282000.com" width="150"></picture></a>
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: light)" srcset="docs/family/arrow-light.png"><img src="docs/family/arrow-dark.png" alt="" width="20"></picture>
-</p>
-
-<p align="center">
-  <b>Cards for your Home Assistant dashboard</b><br>
-  <sub>They need Home Assistant; most work with any sensor, and the integration fills them with your history.</sub><br>
-  <a href="https://github.com/owen282000/life-dashboard-sleep-card"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/sleep-card-light.png"><img src="docs/family/sleep-card-dark.png" alt="Sleep card: one night, stage by stage" width="156"></picture></a>
-  <a href="https://github.com/owen282000/life-dashboard-screen-time-card"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/screen-time-card-light.png"><img src="docs/family/screen-time-card-dark.png" alt="Screen time cards: today, the week and the family" width="156"></picture></a>
-  <a href="https://github.com/owen282000/life-dashboard-year-card"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/year-card-light.png"><img src="docs/family/year-card-dark.png" alt="Year card: a year of any sensor, one square a day" width="156"></picture></a>
-  <a href="https://github.com/owen282000/life-dashboard-activity-card"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/activity-card-light.png"><img src="docs/family/activity-card-dark.png" alt="Activity card: daily goals, the week and your streak" width="156"></picture></a>
-  <a href="https://github.com/owen282000/life-dashboard-before-bed-card"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/before-bed-card-light.png"><img src="docs/family/before-bed-card-dark.png" alt="Before bed card: your phone in the last hour before sleep" width="156"></picture></a>
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/family/bracket-light.png"><img src="docs/family/bracket-dark.png" alt="" width="560"></picture><br>
+  <sub>Cards and add-ons for Home Assistant</sub><br>
+  <a href="https://github.com/owen282000/life-dashboard-sleep-card"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/chip-sleep-light.png"><img src="docs/family/chip-sleep-dark.png" alt="Sleep card: one night, stage by stage" width="78"></picture></a>
+  <a href="https://github.com/owen282000/life-dashboard-screen-time-card"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/chip-screen-time-light.png"><img src="docs/family/chip-screen-time-dark.png" alt="Screen time cards: today, the week and the family" width="114"></picture></a>
+  <a href="https://github.com/owen282000/life-dashboard-year-card"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/chip-year-light.png"><img src="docs/family/chip-year-dark.png" alt="Year card: a year of any sensor, one square a day" width="71"></picture></a>
+  <a href="https://github.com/owen282000/life-dashboard-activity-card"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/chip-activity-light.png"><img src="docs/family/chip-activity-dark.png" alt="Activity card: daily goals, the week and your streak" width="89"></picture></a>
+  <a href="https://github.com/owen282000/life-dashboard-before-bed-card"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/chip-before-bed-light.png"><img src="docs/family/chip-before-bed-dark.png" alt="Before bed card: your phone in the last hour before sleep" width="109"></picture></a>
+  <a href="https://github.com/owen282000/life-dashboard-wake"><picture><source media="(prefers-color-scheme: light)" srcset="docs/family/chip-wake-light.png"><img src="docs/family/chip-wake-dark.png" alt="Wake light: your lights as a wake-up light, with its own card" width="105"></picture></a>
 </p>
 
 ## Install
