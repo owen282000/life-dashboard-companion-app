@@ -68,7 +68,7 @@ object BackfillJobStore {
     }
 
     /** Clears the job when [id] is still the stored one: a finished job, or a cancelled one with any id (null). */
-    fun clear(context: Context, id: String? = null) = synchronized(lock) {
+    fun clear(context: Context, id: String? = null): Unit = synchronized(lock) {
         if (id != null && load(context)?.id != id) return
         prefs(context).edit(commit = true) { remove(KEY_JOB) }
     }
