@@ -28,8 +28,9 @@ data class UsageSlot(
  * A package is in the foreground while at least one of its activities is resumed, so sessions
  * are tracked per activity and only closed when the last resumed activity of the package pauses
  * or stops. Screen off, keyguard and shutdown end every open session, which keeps a missed
- * ACTIVITY_PAUSED from being counted until the end of the day. The event constants are inlined
- * at compile time; on devices too old to emit the newer ones the branch simply never matches.
+ * ACTIVITY_PAUSED from being counted until the end of the day. A screen saver is no use of the
+ * phone and is skipped, see [DREAM_ACTIVITY_CLASS]. The event constants are inlined at compile
+ * time; on devices too old to emit the newer ones the branch simply never matches.
  */
 @Suppress("InlinedApi")
 object ScreenTimeSessions {
@@ -63,6 +64,15 @@ object ScreenTimeSessions {
         "com.microsoft.launcher",
         "com.teslacoilsw.launcher"
     )
+
+    /**
+     * The activity Android shows a screen saver in. It runs in the screen saver's own package,
+     * so the usage events report it as use of that app: a phone on its charger for two hours
+     * had two hours of screen time. Digital Wellbeing leaves it out, and so do the sessions
+     * here. Matched on the class, not on the package: Clock and Photos offer a screen saver and
+     * are also used for real, and that use still counts.
+     */
+    const val DREAM_ACTIVITY_CLASS = "android.service.dreams.DreamActivity"
 
     /**
      * The launchers among the activities that answer the HOME intent, given as package and
@@ -144,6 +154,43 @@ object ScreenTimeSessions {
     }
 
     /**
+     * How long each package showed a screen saver in [events], which are in time order. The
+     * totals Android keeps per package (queryAndAggregateUsageStats) count a screen saver as
+     * use of its app, and this is what to take off them.
+     *
+     * So it is counted as Android counts it there, from the resume of [DREAM_ACTIVITY_CLASS]
+     * to its pause or stop. Shutdown ends it too. Screen off and the keyguard do not, unlike in
+     * [aggregate]: Android reports the screen as off before a screen saver starts, the phone
+     * can lock while one shows, and Android's totals count on through both. One still showing
+     * when the events run out counts up to [nowMs].
+     */
+    fun screenSaverForeground(events: List<UsageEventSnapshot>, nowMs: Long): Map<String, Long> {
+        val foreground = mutableMapOf<String, Long>()
+        val showingSince = mutableMapOf<String, Long>()
+
+        fun close(packageName: String, atMs: Long) {
+            val start = showingSince.remove(packageName) ?: return
+            if (atMs > start) foreground[packageName] = (foreground[packageName] ?: 0L) + (atMs - start)
+        }
+
+        for (event in events) {
+            if (event.eventType == UsageEvents.Event.DEVICE_SHUTDOWN) {
+                showingSince.keys.toList().forEach { close(it, event.timestampMs) }
+                continue
+            }
+            if (event.className != DREAM_ACTIVITY_CLASS) continue
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> showingSince.putIfAbsent(event.packageName, event.timestampMs)
+                UsageEvents.Event.ACTIVITY_PAUSED,
+                UsageEvents.Event.ACTIVITY_STOPPED -> close(event.packageName, event.timestampMs)
+            }
+        }
+
+        showingSince.keys.toList().forEach { close(it, nowMs) }
+        return foreground
+    }
+
+    /**
      * Pairs the resume and pause events and hands every closed session to [onSession], already
      * cut to the day and never empty. Returns the last event seen per package.
      */
@@ -168,6 +215,8 @@ object ScreenTimeSessions {
         }
 
         for (event in events) {
+            // A screen saver opens no session, and its pause is no last use of its app.
+            if (event.className == DREAM_ACTIVITY_CLASS) continue
             when (event.eventType) {
                 // Device-wide events: nothing can be in the foreground after these.
                 UsageEvents.Event.SCREEN_NON_INTERACTIVE,

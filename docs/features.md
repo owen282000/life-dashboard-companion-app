@@ -99,7 +99,7 @@ Dense series can make payloads large: a heart rate sample per second is 86,400 r
 
 ## Screen time
 
-- Foreground time per app, read from Android's usage statistics. System UI and the launcher are left out, so the totals line up with Digital Wellbeing.
+- Foreground time per app, read from Android's usage statistics. System UI, the launcher and screen savers are left out, so the totals line up with Digital Wellbeing.
 - **A custom day boundary**, on by default at 04:00: phone use between midnight and 04:00 counts toward the day before. On the **Day starts at** page of the **Screen Time** tab, pick the hour and tap **Save**, or switch it off with **Enable day boundary**.
 - Every sync sends the last 7 days, so the next sync corrects a day that was still in progress at the last one.
 - App names are resolved from package names.

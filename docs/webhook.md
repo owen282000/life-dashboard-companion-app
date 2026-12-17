@@ -608,7 +608,7 @@ Skin temperature is a delta from a baseline, as wearables write it to Health Con
 
 `device` is the phone's manufacturer and model. `date` is the day as the app counts it: by default from 04:00 to 04:00 local time, so phone use after midnight still counts toward the day before. The hour can be changed, or the boundary switched off for midnight to midnight, under **Day starts at** on the **Screen Time** tab. Minutes are whole minutes, rounded down.
 
-Minutes are foreground time per app, derived from Android's activity resume, pause and stop events; background time is not counted. A session also ends on screen off, keyguard and shutdown. System UI and the launcher are left out, and so are apps with one minute or less that day, so totals are comparable to Digital Wellbeing. Digital Wellbeing counts from midnight, so with the day boundary on (the default) the days will not match exactly.
+Minutes are foreground time per app, derived from Android's activity resume, pause and stop events; background time is not counted. A session also ends on screen off, keyguard and shutdown. System UI, the launcher and the time a screen saver shows are left out, and so are apps with one minute or less that day, so totals are comparable to Digital Wellbeing. Digital Wellbeing counts from midnight, so with the day boundary on (the default) the days will not match exactly.
 
 Every sync recomputes and sends the last 7 days again from the device's event log, so store per date and let the newest payload win for that date. The newest is the one with the highest `sequence`, not the one that arrived last: a week that failed waits in the outbox and can arrive after a newer one. Store with each date the `sequence` of the payload that wrote it, and apply a day only from a payload with a higher one. Do not ignore a late week as a whole: its oldest date may be one that no newer week covers anymore.
 
@@ -649,7 +649,7 @@ From 1.35.0 a day can also say when the phone was in use. `slots` holds the day'
 - **Short use counts.** An app with one minute or less that day is left out of the day's `apps`, but its seconds are in the slots, so a slot can name a package the day's `apps` does not have, and the slots of a day can add up to a little more than `total_screen_time_minutes`. An app with under three seconds in a quarter rounds to 0.0 and is left out of that quarter.
 - **The app filter applies.** An app that is not sent (see [Which apps are sent](#which-apps-are-sent)) is in no slot. As with the day's total, `slots[].minutes` still counts it, so a quarter in which only such apps were used stays, with an empty `apps`.
 - **Size.** A day of heavy use is 40 to 50 slots, 8 to 13 KB before compression; the first payload with all seven days can be 60 to 90 KB.
-- System UI and the launcher are in no slot, as everywhere else. MQTT does not carry slots.
+- System UI, the launcher and a screen saver are in no slot, as everywhere else. MQTT does not carry slots.
 
 ### Which apps are sent
 

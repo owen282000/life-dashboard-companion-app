@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file. The format is b
 
 - [webhook-schema.json](docs/webhook-schema.json) is now the schema of the [Life Dashboard Protocol](https://github.com/owen282000/life-dashboard-protocol), where the webhook format is written down with numbered rules, test vectors and reference receivers. The copy here is that file unchanged, and CI checks it against the release named in its `$id`. It adds what the iPhone app sends that was missing here, `breathing_disturbances` and `source` and `uuid` on a sleep stage, and accepts `walking_steadiness` without `classification`, as the iPhone sends it for a value outside the known range. Its objects are open, because a receiver must ignore a field it does not know; the app's own tests close them again, so a key the protocol does not name still fails there. Nothing changes in what the app sends.
 
+### Fixed
+
+- Screen savers were counted as screen time and showed up as an app: a day with the phone on its charger got about two hours too many. Reported by @yogurtreceptor in [#288](https://github.com/owen282000/life-dashboard-companion-app/issues/288), with the cause and the fix. Android shows a screen saver in an activity of its own, inside the app the screen saver belongs to, and the app counted that like any other screen. That activity is now left out, for any screen saver app, while real use of an app that also offers one, such as Clock or Photos, still counts. The day totals and the apps of the last 7 days are right again on the next sync. The quarter-hour slots of today and yesterday are too, and those of the rest of the week after **Send history** on the **Health** tab. The list under **Apps to send** on the **Screen Time** tab takes a screen saver's minutes off as well, as far back as Android keeps its log of events, so a screen saver from longer ago can stay in that list until 30 days have passed.
+
 ## [1.36.0] - 2026-11-29
 
 ### Added
