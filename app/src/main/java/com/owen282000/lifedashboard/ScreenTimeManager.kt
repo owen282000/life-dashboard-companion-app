@@ -61,7 +61,10 @@ class ScreenTimeManager(
 
     private val demoDays: List<ScreenTimeDemo.Day>? by lazy { ScreenTimeDemo.read(context) }
 
-    /** System UI and the launcher are hidden, as Digital Wellbeing does. */
+    /**
+     * System UI and the launcher are hidden, as Digital Wellbeing does. A screen saver is left
+     * out too, but by its activity and not by package, see [ScreenTimeSessions.DREAM_ACTIVITY_CLASS].
+     */
     private val excludedPackages: Set<String> by lazy {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val launchers = try {
@@ -173,14 +176,7 @@ class ScreenTimeManager(
 
                 // Pair resume and pause events per activity; see ScreenTimeSessions for the rules.
                 // Read from before the day starts, so a session that crosses it is found.
-                val events = mutableListOf<UsageEventSnapshot>()
-                val usageEvents = usageStatsManager.queryEvents(ScreenTimeSessions.queryStartMs(dayStart), dayEnd)
-                val event = UsageEvents.Event()
-                while (usageEvents.hasNextEvent()) {
-                    usageEvents.getNextEvent(event)
-                    val packageName = event.packageName ?: continue
-                    events.add(UsageEventSnapshot(packageName, event.className, event.eventType, event.timeStamp))
-                }
+                val events = readEvents(ScreenTimeSessions.queryStartMs(dayStart), dayEnd)
                 val perPackage = ScreenTimeSessions.aggregate(events, dayStart, dayEnd, now, excludedPackages)
 
                 val appUsageList = perPackage
@@ -225,11 +221,24 @@ class ScreenTimeManager(
         }
     }
 
+    /** The usage events between [startMs] and [endMs], in time order, as far back as Android keeps them. */
+    private fun readEvents(startMs: Long, endMs: Long): List<UsageEventSnapshot> {
+        val events = mutableListOf<UsageEventSnapshot>()
+        val usageEvents = usageStatsManager.queryEvents(startMs, endMs)
+        val event = UsageEvents.Event()
+        while (usageEvents.hasNextEvent()) {
+            usageEvents.getNextEvent(event)
+            val packageName = event.packageName ?: continue
+            events.add(UsageEventSnapshot(packageName, event.className, event.eventType, event.timeStamp))
+        }
+        return events
+    }
+
     /**
      * The apps the picker for [ScreenTimeAppFilter] offers: every app in the foreground for more
-     * than a minute over the last [days], most used first, with System UI and the launcher left
-     * out as everywhere else. Only what the usage statistics report, so it needs no wider
-     * package visibility (see [getAppName]).
+     * than a minute over the last [days], most used first, with System UI, the launcher and
+     * screen savers left out as everywhere else. Only what the usage statistics report, so it
+     * needs no wider package visibility (see [getAppName]).
      *
      * The aggregated statistics count a session only once its app has left the foreground, so
      * the app in front right now can be missing from them while the payload, built from the
@@ -240,9 +249,17 @@ class ScreenTimeManager(
         if (!hasPermission()) return emptyList()
         return try {
             val now = System.currentTimeMillis()
-            val month = usageStatsManager.queryAndAggregateUsageStats(now - days * 24L * 60 * 60 * 1000, now)
-                .filter { (packageName, stats) -> packageName !in excludedPackages && stats.totalTimeInForeground > 60000 }
-                .mapValues { (_, stats) -> stats.totalTimeInForeground }
+            val since = now - days * 24L * 60 * 60 * 1000
+            // The aggregated statistics count a screen saver as use of its app. The events say
+            // how long one showed, and that comes off. Android keeps the events for fewer days
+            // than these statistics, so a screen saver from before the oldest event stays in.
+            val screenSavers = ScreenTimeSessions.screenSaverForeground(readEvents(since, now), now)
+            val month = usageStatsManager.queryAndAggregateUsageStats(since, now)
+                .filterKeys { it !in excludedPackages }
+                .mapValues { (packageName, stats) ->
+                    (stats.totalTimeInForeground - (screenSavers[packageName] ?: 0L)).coerceAtLeast(0L)
+                }
+                .filterValues { it > 60000 }
             val week = readScreenTimeData(LOOKBACK_DAYS).getOrNull().orEmpty()
                 .flatMap { it.apps }
                 .groupBy { it.packageName }

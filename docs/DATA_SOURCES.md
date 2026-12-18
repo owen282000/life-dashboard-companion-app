@@ -97,7 +97,7 @@ Phone, watch app, Samsung Health or a mirroring app can each write their own cop
 
 - Per-app minutes are foreground time only, derived from activity resume, pause and stop events. Background time and foreground services are not counted.
 - A package is in the foreground while at least one of its activities is resumed. Screen off, keyguard and shutdown end every open session, so a missed pause event is bounded by the next screen off rather than the end of the day.
-- System UI and the launcher are left out, as in Digital Wellbeing. Apps with one minute or less in a day are left out.
+- System UI, the launcher and the time a screen saver shows are left out, as in Digital Wellbeing. Apps with one minute or less in a day are left out.
 - Every sync recomputes the last 7 days from the device's event log and sends all 7 again. Store per date and let the payload with the highest `sequence` win, as [webhook.md](webhook.md#screen-time-payload) explains; days older than 7 days are not re-sent, and the device does not keep events much longer anyway.
 - With the day boundary on (the default, at 04:00) totals will not match Digital Wellbeing's midnight day exactly. Observed on a Pixel 9a with Android 17: 388 minutes versus 404 in Digital Wellbeing for the same day.
 - Recent Android versions emit `ACTIVITY_STOPPED` without a preceding `ACTIVITY_PAUSED` more often than older ones did. The app ends a session on either event; counting such a session until the end of the day would give per-app values of 10 to 15 hours.

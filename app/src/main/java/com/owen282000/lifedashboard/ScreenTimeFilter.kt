@@ -5,8 +5,9 @@ package com.owen282000.lifedashboard
  * thing this app sends, so it is a choice: leave some out, or send only a few.
  *
  * One list with a mode, never a blocklist and an allowlist at once. [ScreenTimeAppFilter.ALL],
- * the default, sends every app, as before. The built-in exclusion of System UI and the launcher
- * (ScreenTimeManager) stays underneath: this list applies to what is left.
+ * the default, sends every app, as before. The built-in exclusion of System UI, the launcher
+ * (ScreenTimeManager) and screen savers (ScreenTimeSessions) stays underneath: this list applies
+ * to what is left.
  */
 enum class AppFilterMode(val payloadName: String?) {
     /** Every app, as before. */

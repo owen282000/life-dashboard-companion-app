@@ -67,7 +67,7 @@ A payload is one message the app sends to your destination. The exact format is 
 
 **Record metadata in payload** is off by default. When you switch it on, every record also carries what Health Connect knows about it, when available: when it was last changed, the writing app's own ID and version for it, how it was recorded (active, automatic or manual), the device's manufacturer, model and type (for example a watch or a scale), and the time zone offset.
 
-**Screen Time payloads** contain, for each of the last 7 days, the total screen time and, for each app, its name, package name, foreground minutes and when it was last used. Apps used for one minute or less that day are left out, and System UI and the launcher are always left out. The payload also carries the app version and the phone's manufacturer and model in a `device` field, for example `Google Pixel 8`.
+**Screen Time payloads** contain, for each of the last 7 days, the total screen time and, for each app, its name, package name, foreground minutes and when it was last used. Apps used for one minute or less that day are left out, and System UI, the launcher and screen savers are always left out. The payload also carries the app version and the phone's manufacturer and model in a `device` field, for example `Google Pixel 8`.
 
 Under **Apps to send** on the **Screen Time** tab you can leave apps out (**All except**) or send only some (**Only**). An app that is filtered out never leaves the phone: it is not in the payload, not on MQTT and not in the Home Assistant sensors, and its name is not sent in any form. The day's total still counts the apps you left out, so your total screen time is still sent. The payload says that a filter is on, but not which apps are on the list.
 
