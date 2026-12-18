@@ -1,0 +1,3 @@
+Fixed
+- Screen savers no longer count as screen time. A night on the charger with a screen saver on no longer adds hours to the day or shows the screen saver as an app. The totals are right again on the next sync.
+Full release notes: https://github.com/owen282000/life-dashboard-companion-app/releases/tag/1.36.1

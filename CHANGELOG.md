@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.36.1] - 2026-12-18
+
 ### Changed
 
 - [webhook-schema.json](docs/webhook-schema.json) is now the schema of the [Life Dashboard Protocol](https://github.com/owen282000/life-dashboard-protocol), where the webhook format is written down with numbered rules, test vectors and reference receivers. The copy here is that file unchanged, and CI checks it against the release named in its `$id`. It adds what the iPhone app sends that was missing here, `breathing_disturbances` and `source` and `uuid` on a sleep stage, and accepts `walking_steadiness` without `classification`, as the iPhone sends it for a value outside the known range. Its objects are open, because a receiver must ignore a field it does not know; the app's own tests close them again, so a key the protocol does not name still fails there. Nothing changes in what the app sends.
@@ -1248,7 +1250,8 @@ Details on the scheduling rules and the bucketed payload shape are in [docs/feat
 
 See the [GitHub Releases](https://github.com/owen282000/life-dashboard-companion-app/releases) for full notes. Highlights: HMAC payload signing and smart retries (1.4.x), menstruation data types and resilient reads (1.3.x), payload pagination and bounded batches (1.2.x), initial Health Connect and Screen Time sync (1.0.0).
 
-[Unreleased]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.36.0...HEAD
+[Unreleased]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.36.1...HEAD
+[1.36.1]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.36.0...1.36.1
 [1.36.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.35.0...1.36.0
 [1.35.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.34.0...1.35.0
 [1.34.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.33.0...1.34.0
