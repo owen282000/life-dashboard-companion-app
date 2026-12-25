@@ -114,7 +114,7 @@ private fun BackgroundRunLine(run: BackgroundRun, formats: LogFormats) {
                 color = if (stopped) colors.warningText else colors.text
             )
             if (stopped) {
-                Text(stringResource(stopReasonLabel(run.stopReasonType)), style = LDType.mono(12.sp, lineHeight = 17.sp), color = colors.warningText)
+                Text(stringResource((run.stopReasonType ?: BackgroundRun.StopReason.OTHER).label), style = LDType.mono(12.sp, lineHeight = 17.sp), color = colors.warningText)
             }
             if (!stopped && run.readProblemType == BackgroundRun.ReadProblem.NO_BACKGROUND_ACCESS) {
                 Text(stringResource(R.string.ld_logs_runs_reason_no_background_access), style = LDType.mono(12.sp, lineHeight = 17.sp), color = colors.warningText)
@@ -152,15 +152,6 @@ private fun runOutcome(run: BackgroundRun): String = when (run.outcomeType) {
     BackgroundRun.Outcome.FAILED -> stringResource(R.string.logs_failed)
     BackgroundRun.Outcome.STOPPED -> stringResource(R.string.ld_logs_runs_stopped)
     null -> run.outcome
-}
-
-private fun stopReasonLabel(reason: BackgroundRun.StopReason?): Int = when (reason) {
-    BackgroundRun.StopReason.BATTERY -> R.string.ld_logs_runs_reason_battery
-    BackgroundRun.StopReason.RESTRICTED -> R.string.ld_logs_runs_reason_restricted
-    BackgroundRun.StopReason.QUOTA -> R.string.ld_logs_runs_reason_quota
-    BackgroundRun.StopReason.CONSTRAINTS -> R.string.ld_logs_runs_reason_constraints
-    BackgroundRun.StopReason.TIME_LIMIT -> R.string.ld_logs_runs_reason_time_limit
-    BackgroundRun.StopReason.OTHER, null -> R.string.ld_logs_runs_reason_other
 }
 
 /** "2.4s" or "1m 12s", in the short form each language has for it. */

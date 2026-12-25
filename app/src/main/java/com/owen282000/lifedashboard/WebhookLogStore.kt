@@ -71,9 +71,9 @@ class WebhookLogStore(private val context: Context) {
 
     /**
      * Adds [log], newest first, storing its payload separately. Returns after evicting whatever
-     * exceeds the entry and byte caps.
+     * exceeds the entry and byte caps. The rows in [replacing] go in the same write.
      */
-    fun add(log: WebhookLog, keepFullPayloads: Boolean) = synchronized(LOCK) {
+    fun add(log: WebhookLog, keepFullPayloads: Boolean, replacing: Set<String> = emptySet()) = synchronized(LOCK) {
         val payload = log.rawPayload
         if (!payload.isNullOrEmpty()) {
             runCatching { payloadFile(log.id).writeText(payloadToStore(payload, keepFullPayloads)) }
@@ -81,7 +81,7 @@ class WebhookLogStore(private val context: Context) {
 
         val entries = buildList {
             add(log.copy(rawPayload = null))
-            addAll(readEntries())
+            addAll(readEntries().filterNot { it.id in replacing })
         }
         writeEntries(evict(entries))
         _changes.update { it + 1 }

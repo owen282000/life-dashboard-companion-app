@@ -215,10 +215,10 @@ A regular sync reads what changed since the last one, reaching back a week for r
 - Data from more than 30 days before you first gave the app access needs Health Connect's history access, which the page asks for.
 - Backfill goes to webhooks, and the Life Dashboard integration counts as one. MQTT carries only the latest value of each type, so a backfill has nothing to add there.
 - As a background job, it keeps going when you leave the screen; the **Health** tab shows its progress when you come back, and **Stop** ends it.
-- When Android stops it, or Health Connect's read quota runs out, it continues by itself from the last payload that went through. After a failed delivery, **Continue** on its page, or a backfill of the same length within a day, continues from there.
+- When Android stops it, or Health Connect's read quota runs out, it continues by itself from the last payload that went through: as soon as Android allows after a stop, and ten minutes later when the quota ran out, or two hours when it looks like the quota for the day, which leaves the regular syncs their share. Android can add to those waits while the phone sleeps. Runs that it stops before they sent anything wait longer each time. After a failed delivery, **Continue** on its page, or a backfill of the same length within a day, continues from there.
 - After six runs in a row that sent nothing, it stops and says why.
 - Switching data types on or off while it runs starts it over at the first chunk, so every chunk carries the same types.
-- The **Logs** tab shows one row per run, with how far it got and how many records it sent.
+- The **Logs** tab shows how far it got, how many records it sent and, when Android stopped it, why. Runs in a row that ended the same way share a row.
 
 The payload fields a receiver can use to reconcile a window (`backfill`, `window_start`, `window_end`, `window_complete`) are described in [webhook.md](webhook.md#backfill-windows).
 

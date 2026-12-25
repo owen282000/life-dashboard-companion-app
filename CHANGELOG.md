@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A long backfill waited longer and longer between its runs, up to hours, although every run delivered data. Reported by @Iteratrix in [#302](https://github.com/owen282000/life-dashboard-companion-app/issues/302), with the timings and the cause. After a run that sent something, the app now asks Android for the next one right away. When Health Connect's read quota ran out it waits ten minutes, or two hours when it looks like the quota for the day, so your regular syncs can still read. Android can hold a run back while the phone sleeps, and a very long history can still take more than a day. A backfill stuck in a long wait goes on when the app starts after the update.
+- The backfill's row in **Logs** says why Android stopped it, such as battery saver or Doze, or background time used up, on Android 12 and later. A run that was stopped before it sent anything has no row, as before. Runs in a row that ended the same way share one row, so a long backfill doesn't push your syncs out of the list.
+
 ## [1.36.1] - 2026-12-18
 
 ### Changed

@@ -22,7 +22,12 @@ object WorkGate : WorkerFactory() {
     @Volatile
     var open: Boolean = false
 
+    /** Builds the workers while a test sets it, instead of the gate; [AppStateRule] takes it away again. */
+    @Volatile
+    var build: ((Context, WorkerParameters) -> ListenableWorker)? = null
+
     override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker? {
+        build?.let { return it(appContext, workerParameters) }
         if (open) return null // WorkManager's default: the real worker, by reflection
         Log.i("LdSuite", "WorkGate kept $workerClassName from running")
         return Parked(appContext, workerParameters)
