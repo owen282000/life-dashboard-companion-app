@@ -49,10 +49,10 @@ data class BackfillJob(
      */
     val idleRuns: Int = 0,
     /**
-     * Payloads that went through since Health Connect's quota last stopped a run, see
+     * Calls made to Health Connect since its quota last stopped a run, see
      * [BackfillWaits.afterQuota]; null while it has not stopped one yet.
      */
-    val sentSinceQuota: Int? = null,
+    val callsSinceQuota: Int? = null,
     val updatedAt: Long
 ) {
     val windowCount: Int get() = windowCount(rangeStart, rangeEnd)
@@ -77,7 +77,6 @@ data class BackfillJob(
             draining = draining.sorted(),
             windowUnread = unread.sorted(),
             idleRuns = 0,
-            sentSinceQuota = sentSinceQuota?.plus(1),
             updatedAt = now
         )
 
@@ -91,7 +90,6 @@ data class BackfillJob(
             draining = null,
             windowUnread = emptyList(),
             idleRuns = 0,
-            sentSinceQuota = sentSinceQuota?.plus(1),
             updatedAt = now
         )
 

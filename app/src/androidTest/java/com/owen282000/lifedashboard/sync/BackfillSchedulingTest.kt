@@ -166,18 +166,20 @@ class BackfillSchedulingTest {
     }
 
     /**
-     * Health Connect's quota stops the runs here. The first time, and after enough payloads since
-     * the time before, the next one waits ten minutes; after a few, or none, two hours, so the
-     * regular syncs get to read. Payloads of a run that handed over in between count as well.
+     * Health Connect's quota stops the runs here. The first time, and after enough calls since the
+     * time before, the next one waits ten minutes; after a few, two hours, so the regular syncs
+     * get to read. Calls of a run that handed over in between count as well.
+     * The daily totals run into it, the one call that every window still makes (#303).
      */
     @Test
     fun aQuotaStopWaitsForWhatTheQuotaNeeds() {
-        val reads = AtomicInteger()
+        context.appPreferences().setIncludeDailyTotals(true)
+        val totals = AtomicInteger()
         val quota = AtomicInteger(1)
         val client = object : CountingHealthConnectClient(HealthConnectClient.getOrCreate(context)) {
             override suspend fun before(call: HcCall) {
                 super.before(call)
-                if (call == HcCall.READ_RECORDS && reads.incrementAndGet() > quota.get()) {
+                if (call == HcCall.AGGREGATE_GROUPED && totals.incrementAndGet() > quota.get()) {
                     throw RemoteException("API call quota exceeded, availableQuota: 0.17 requested: 1")
                 }
             }
@@ -185,7 +187,7 @@ class BackfillSchedulingTest {
         var runTime = BackfillWaits.RUN_TIME
         WorkGate.build = { appContext, params -> BackfillWorker(appContext, params, HealthSyncManager(appContext, HealthConnectManager(appContext) { client }), runTime) }
         fun runIntoTheQuota(allowed: Int): WorkInfo {
-            reads.set(0)
+            totals.set(0)
             quota.set(allowed)
             val work = Work.awaitEnqueued(name)
             run(work)
@@ -195,7 +197,7 @@ class BackfillSchedulingTest {
         start()
         var row: String? = null
         fun assertPaused(next: WorkInfo, minutes: Long, windows: Int, runs: Int) {
-            assertEquals("a window per read", windows, BackfillJobStore.load(context)?.nextWindow)
+            assertEquals("a window per call for its totals", windows, BackfillJobStore.load(context)?.nextWindow)
             assertEquals(minutes, next.initialDelayMillis / 60_000)
             assertEquals(0, next.runAttemptCount)
             assertEquals("shown as paused", BackfillStatus.Running(windows, 30, paused = true), runBlocking { firstStatus() })
@@ -205,17 +207,23 @@ class BackfillSchedulingTest {
         }
         assertPaused(runIntoTheQuota(allowed = 1), minutes = 10, windows = 1, runs = 1)
 
-        // Ten payloads: one by a run whose time is up, nine by the one after it.
+        // Thirteen calls: the totals and the steps by a run whose time is up, then the steps and
+        // ten times the totals, the last one refused. Together with these just enough.
+        fun callsBefore(calls: Int) =
+            BackfillJobStore.saveIfCurrent(context, BackfillJobStore.load(context)!!.also { assertEquals(0, it.callsSinceQuota) }.copy(callsSinceQuota = calls))
+        callsBefore(BackfillWaits.CALLS_WITHIN_DAILY_QUOTA - 13)
         runTime = Duration.ZERO
         assertEquals("handed over", 0L, runIntoTheQuota(allowed = 9).initialDelayMillis)
         runTime = BackfillWaits.RUN_TIME
         assertPaused(runIntoTheQuota(allowed = 9), minutes = 10, windows = 11, runs = 3)
+        // One window: its totals and the steps, and the refused call. One too few.
+        callsBefore(BackfillWaits.CALLS_WITHIN_DAILY_QUOTA - 4)
         assertPaused(runIntoTheQuota(allowed = 1), minutes = 120, windows = 12, runs = 4)
 
         val waits = (1..5).map { runIntoTheQuota(allowed = 0).initialDelayMillis / 60_000 }
         assertEquals("nothing sent", List(5) { 120L }, waits)
         val sixth = Work.awaitEnqueued(name)
-        reads.set(0)
+        totals.set(0)
         run(sixth)
         assertEquals(WorkInfo.State.FAILED, Work.awaitState(sixth.id, WorkInfo.State.FAILED).state)
     }
@@ -351,11 +359,13 @@ class BackfillSchedulingTest {
         val seen = CopyOnWriteArrayList<BackfillStatus>()
         val collector = launch(Dispatchers.IO) { BackfillWork.status(context).collect { seen += it } }
         repeat(4) { runAndStop(payloads = 1) }
-        Await.until("the screen to have seen the fourth window") { (seen.lastOrNull() as? BackfillStatus.Running)?.done == 4 }
+        // WorkManager first puts the stopped request back, which reads as paused until the next one replaces it.
+        Await.until("the screen to go on as running after the fourth window") {
+            (seen.lastOrNull() as? BackfillStatus.Running)?.let { it.done == 4 && !it.paused } == true
+        }
         assertEquals(emptyList<BackfillStatus>(), seen.filter { it !is BackfillStatus.Running })
 
         // Android does not start the next run: then it is paused after all.
-        assertFalse((seen.last() as BackfillStatus.Running).paused)
         Await.until("the backfill to read as paused", 15_000) { (seen.last() as BackfillStatus.Running).paused }
         collector.cancel()
     }

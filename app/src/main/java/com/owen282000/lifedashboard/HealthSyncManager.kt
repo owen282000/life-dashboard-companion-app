@@ -667,9 +667,34 @@ class HealthSyncManager(
         timeUp: () -> Boolean
     ): BackfillRun {
         fun failed(failure: BackfillFailure) = BackfillRun.Failed(progress.job, progress.sent, failure)
+        var callsCounted = healthConnectManager.quotaCalls
+
+        // With every save the job takes the calls made since the one before, so a run that hands
+        // over or is stopped passes them on to the next.
+        fun withCalls(job: BackfillJob): BackfillJob {
+            val calls = healthConnectManager.quotaCalls - callsCounted
+            callsCounted += calls
+            return job.copy(callsSinceQuota = job.callsSinceQuota?.plus(calls))
+        }
         fun save(job: BackfillJob) {
-            progress.job = job
-            BackfillJobStore.saveIfCurrent(context, job)
+            progress.job = withCalls(job)
+            BackfillJobStore.saveIfCurrent(context, progress.job)
+        }
+
+        // Health Connect refused a read for its quota, and refuses every further one for minutes
+        // (issue #73). What this chunk read is read again with it, so nothing is sent: the job
+        // pauses after its last payload and runs again after a wait, until too many runs in a row
+        // sent nothing.
+        fun outOfQuota(): BackfillRun {
+            val now = System.currentTimeMillis()
+            val job = withCalls(progress.job)
+            val wait = BackfillWaits.afterQuota(job.callsSinceQuota)
+            save((if (progress.chunks == 0) job.afterIdleRun(now) else job.copy(updatedAt = now)).copy(callsSinceQuota = 0))
+            return if (progress.job.givesUp) {
+                failed(BackfillFailure.NoProgress(progress.job.nextWindow, progress.job.windowCount))
+            } else {
+                BackfillRun.QuotaUsedUp(progress.job, progress.sent, wait)
+            }
         }
 
         val destinations = preferencesManager.getDestinations(LogType.HEALTH_CONNECT)
@@ -692,6 +717,9 @@ class HealthSyncManager(
         fun typesOf(names: Collection<String>) = names.mapNotNull { typesByName[it] }.toSet()
         fun namesOf(types: Collection<HealthDataType>) = types.map { it.name }.toSet()
 
+        // Each type is read once for many windows, not once per window (issue #303).
+        val ahead = BackfillReadAhead(until = Instant.ofEpochMilli(progress.job.rangeEnd))
+
         while (!progress.job.isFinished) {
             val (windowStart, windowEnd) = progress.job.window()
             val completed = progress.job.nextWindow
@@ -708,12 +736,14 @@ class HealthSyncManager(
             // The window's days as Health Connect counts them, whole days from local midnight
             // to midnight, so a receiver gets each day's real total and not the sum of the raw
             // records, which double counts a phone and a watch. A day cut by a window bound is
-            // asked for in full by both windows and arrives twice with the same figures.
+            // asked for in full by both windows and arrives twice with the same figures. Not read
+            // ahead like the records: Health Connect gives another total_calories for a window's
+            // first day when the range asked begins earlier (issue #303).
             val dailyTotals = if (preferencesManager.includeDailyTotals()) {
                 val zone = java.time.ZoneId.systemDefault()
                 val firstDay = windowStart.atZone(zone).toLocalDate().atStartOfDay()
                 val dayAfterLast = windowEnd.atZone(zone).toLocalDate().plusDays(1).atStartOfDay()
-                healthConnectManager.readDailyTotalsBetween(firstDay, dayAfterLast, enabledTypes)
+                healthConnectManager.dailyTotalsUnlessRefused(firstDay, dayAfterLast, enabledTypes) ?: return outOfQuota()
             } else emptyList()
             // Later chunks read only the types still draining, as a sync's passes do (issue #73);
             // a type that could not be read in any chunk keeps the window from being complete.
@@ -740,25 +770,13 @@ class HealthSyncManager(
                     wholeWindows = wholeWindows,
                     windowFor = alignedWindows,
                     includeMetadata = preferencesManager.includeRecordMetadata(),
-                    sendingTypes = enabledTypes
+                    sendingTypes = enabledTypes,
+                    ahead = ahead
                 )
                 val healthData = readResult.getOrElse {
                     return failed(BackfillFailure.Read(it.message ?: it.javaClass.simpleName))
                 }
-                // Health Connect refused a read for its quota, and refuses every further one
-                // for minutes (issue #73). What this chunk read is read again with it, so
-                // nothing is sent: the job pauses after its last payload and runs again after a
-                // wait, until too many runs in a row sent nothing.
-                if (healthData.quotaExhausted) {
-                    val now = System.currentTimeMillis()
-                    val wait = BackfillWaits.afterQuota(progress.job.sentSinceQuota)
-                    save((if (progress.chunks == 0) progress.job.afterIdleRun(now) else progress.job.copy(updatedAt = now)).copy(sentSinceQuota = 0))
-                    return if (progress.job.givesUp) {
-                        failed(BackfillFailure.NoProgress(completed, totalWindows))
-                    } else {
-                        BackfillRun.QuotaUsedUp(progress.job, progress.sent, wait)
-                    }
-                }
+                if (healthData.quotaExhausted) return outOfQuota()
                 draining = healthData.cappedTypes
                 windowUnread += healthData.unreadTypes
                 // An empty read ends the window. On a later chunk that is ordinary: the previous

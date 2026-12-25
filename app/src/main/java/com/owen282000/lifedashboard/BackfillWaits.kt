@@ -19,8 +19,8 @@ object BackfillWaits {
      * an expedited job in the background run for a minute at the very least and three by default,
      * and counts a job that ran past that against the app, also one that then ended by itself:
      * more than ten in a day puts the app in the restricted bucket, its syncs included. A run that
-     * ends itself also loses nothing, where a stopped one throws away the reads of the payload it
-     * was working on.
+     * ends itself also finishes the payload it is at, where a stopped one throws away its reads.
+     * Either way the next run reads ahead anew ([BackfillReadAhead]), about one call per type.
      */
     val RUN_TIME: Duration = Duration.ofSeconds(45)
 
@@ -39,18 +39,19 @@ object BackfillWaits {
     val DAILY_QUOTA_WAIT: Duration = Duration.ofHours(2)
 
     /**
-     * Health Connect does not say which of the two ran out, but it shows in what went through since
-     * the pause before: ten minutes bring back enough for this many payloads as long as there are
-     * reads left for the day, and for a few at most when there are not.
+     * Health Connect does not say which of the two ran out, but it shows in how many calls it took
+     * since the pause before: ten minutes bring back about 667 as long as there are reads left for
+     * the day, and about 55 when there are not. Not told by the payloads, because what one costs
+     * differs too much: one call, or one for every type on a phone that is not read ahead (#303).
      */
-    const val PAYLOADS_WITHIN_DAILY_QUOTA = 10
+    const val CALLS_WITHIN_DAILY_QUOTA = 200
 
     /**
-     * The wait after Health Connect refused a read, with [payloads] sent since it last did. The
+     * The wait after Health Connect refused a call, with [calls] made since it last did. The
      * first time (null) there is no pause to measure from, so it gets the short wait.
      */
-    fun afterQuota(payloads: Int?): Duration =
-        if (payloads == null || payloads >= PAYLOADS_WITHIN_DAILY_QUOTA) QUOTA_WAIT else DAILY_QUOTA_WAIT
+    fun afterQuota(calls: Int?): Duration =
+        if (calls == null || calls >= CALLS_WITHIN_DAILY_QUOTA) QUOTA_WAIT else DAILY_QUOTA_WAIT
 
     /**
      * The wait after Android stopped a run: none when it [delivered] a payload, otherwise a minute
