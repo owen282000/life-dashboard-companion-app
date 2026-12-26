@@ -3,7 +3,10 @@ package com.owen282000.lifedashboard.harness
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
+import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.ExerciseCompletionGoal
 import androidx.health.connect.client.records.ExercisePerformanceTarget
@@ -16,6 +19,7 @@ import androidx.health.connect.client.records.PlannedExerciseSessionRecord
 import androidx.health.connect.client.records.PlannedExerciseStep
 import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.SpeedRecord
 import androidx.health.connect.client.records.StepsCadenceRecord
@@ -30,6 +34,7 @@ import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Mass
+import androidx.health.connect.client.units.Percentage
 import androidx.health.connect.client.units.Power
 import androidx.health.connect.client.units.Velocity
 import com.owen282000.lifedashboard.HealthDataType
@@ -70,6 +75,21 @@ class HcFixture(private val context: Context) {
 
     fun weight(kilograms: Double, time: Instant): WeightRecord =
         WeightRecord(time, offset(time), Mass.kilograms(kilograms), meta())
+
+    fun distance(meters: Double, start: Instant, end: Instant): DistanceRecord =
+        DistanceRecord(start, offset(start), end, offset(end), Length.meters(meters), meta())
+
+    fun activeCalories(kilocalories: Double, start: Instant, end: Instant): ActiveCaloriesBurnedRecord =
+        ActiveCaloriesBurnedRecord(start, offset(start), end, offset(end), Energy.kilocalories(kilocalories), meta())
+
+    fun restingHeartRate(bpm: Long, time: Instant): RestingHeartRateRecord = RestingHeartRateRecord(time, offset(time), bpm, meta())
+
+    fun bodyFat(percentage: Double, time: Instant): BodyFatRecord = BodyFatRecord(time, offset(time), Percentage(percentage), meta())
+
+    fun run(start: Instant, end: Instant): ExerciseSessionRecord = ExerciseSessionRecord(
+        startTime = start, startZoneOffset = offset(start), endTime = end, endZoneOffset = offset(end),
+        metadata = meta(), exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, title = "LdSuite run"
+    )
 
     fun heartRate(samples: List<Pair<Instant, Long>>): HeartRateRecord = HeartRateRecord(
         samples.first().first, offset(samples.first().first),

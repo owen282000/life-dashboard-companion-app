@@ -70,6 +70,10 @@ class HealthConnectManager(
     // Set when Health Connect refused a read for its quota; see HealthData.quotaExhausted.
     private var quotaExhausted = false
 
+    /** The calls syncs and backfills made here that Health Connect counts for its read quota. */
+    var quotaCalls = 0
+        private set
+
     // What the current read was asked to keep whole windows of, and what it kept; see
     // WholeWindowRequest and HealthData.whole.
     private var wholeRequests: Map<HealthDataType, WholeWindowRequest> = emptyMap()
@@ -79,6 +83,10 @@ class HealthConnectManager(
     private val recordMeta = mutableMapOf<String, RecordMeta>()
     private val wholeRecords = mutableMapOf<HealthDataType, List<Record>>()
     private val wholeCoverage = mutableMapOf<HealthDataType, ReadCoverage>()
+
+    // What the last readHealthData call may serve its records from, set by each call: null in a
+    // sync, and in a backfill that has to read each window by itself. See readAllRecordsResilient.
+    private var readAhead: BackfillReadAhead? = null
 
     // Types whose large page timed out once, read at the default page size since; see readFiltered.
     private val smallPages by lazy { context.getSharedPreferences("hc_small_pages", Context.MODE_PRIVATE) }
@@ -109,7 +117,9 @@ class HealthConnectManager(
          * the types still draining; a workout's own totals follow these switches, see
          * [ExerciseSupport.totalsQuery].
          */
-        sendingTypes: Set<HealthDataType> = enabledTypes
+        sendingTypes: Set<HealthDataType> = enabledTypes,
+        /** A backfill's, to serve its window from (issue #303); null reads the window by itself, as a sync does. */
+        ahead: BackfillReadAhead? = null
     ): Result<HealthData> {
         return try {
             diagnostics.clear()
@@ -125,6 +135,7 @@ class HealthConnectManager(
             wholeCoverage.clear()
             readStartedAt = System.currentTimeMillis()
             val grantedPermissions = bounded("the granted permissions") { getGrantedPermissions() }
+            readAhead = ahead?.under(grantedPermissions)
             val endTime = windowEnd ?: Instant.now()
             val windows = if (windowStart != null) emptyMap() else
                 enabledTypes.associateWith { LookbackWindow.of(endTime, coveredUntil[it]) }
@@ -352,9 +363,19 @@ class HealthConnectManager(
     private suspend fun <R : Any> bounded(what: String, call: suspend () -> R): R =
         withTimeoutOrNull(CALL_TIMEOUT_MS) { call() } ?: throw HealthConnectTimeoutException(what, CALL_TIMEOUT_MS)
 
+    /** [bounded], for a call that a sync or backfill makes and the read quota counts; see [quotaCalls]. */
+    private suspend fun <R : Any> boundedRead(what: String, call: suspend () -> R): R {
+        quotaCalls++
+        return bounded(what, call)
+    }
+
     /**
      * Reads all records with the bisection fallback from [ResilientReadLogic.readResilient],
-     * so a malformed record from a source app cannot fail the entire type (issue #12).
+     * so a malformed record from a source app cannot fail the entire type (issue #12). In a
+     * backfill the range comes from what [BackfillReadAhead] read for many windows at once. When
+     * that longer read fails for something in it, or for its size, the type goes back to one read
+     * per window for the rest of the run, so a window the plain read can read is never lost to it.
+     * That holds for a longer read that timed out too: the window is asked for once more, at once.
      */
     private suspend fun <T : Record> readAllRecordsResilient(
         recordType: KClass<T>,
@@ -362,6 +383,25 @@ class HealthConnectManager(
         endTime: Instant,
         pageSize: Int = DEFAULT_PAGE_SIZE
     ): PagedResult<T> {
+        val ahead = readAhead
+        if (ahead != null && ahead.serves(recordType)) {
+            try {
+                return ahead.bufferOf(recordType) { holdsSamples ->
+                    ReadAheadBuffer(
+                        until = ahead.until,
+                        holdsSamples = holdsSamples,
+                        timeOf = { checkNotNull(recordTime(it)) },
+                        idOf = { it.metadata.id }
+                    ) { from, to, token, few -> readPage(recordType, from, to, if (few) FEW_RECORDS else pageSize, token) }
+                }.read(startTime, endTime)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Refused for its quota or its permission: a shorter read is refused as well.
+                if (ResilientReadLogic.isQuotaError(e) || e is SecurityException) throw e
+                ahead.giveUp(recordType)
+            }
+        }
         return ResilientReadLogic.readResilient(
             startTime = startTime,
             endTime = endTime,
@@ -387,19 +427,31 @@ class HealthConnectManager(
         var pageToken: String? = null
         var pageCount = 0
         do {
-            val request = ReadRecordsRequest(
-                recordType = recordType,
-                timeRangeFilter = TimeRangeFilter.between(startTime, endTime),
-                pageSize = pageSize,
-                pageToken = pageToken
-            )
-            val response = bounded("a page of ${recordType.simpleName}") { healthConnectClient.readRecords(request) }
-            records.addAll(response.records)
+            val page = readPage(recordType, startTime, endTime, pageSize, pageToken)
+            records.addAll(page.records)
             pageCount++
             // Health Connect can signal completion with an empty token as well as null.
-            pageToken = response.pageToken
+            pageToken = page.nextToken
         } while (!pageToken.isNullOrEmpty())
         return PagedResult(records, pageCount)
+    }
+
+    /** One page of a read, oldest record first: one call of the read quota. */
+    private suspend fun <T : Record> readPage(
+        recordType: KClass<T>,
+        startTime: Instant,
+        endTime: Instant,
+        pageSize: Int,
+        pageToken: String?
+    ): RecordPage<T> {
+        val request = ReadRecordsRequest(
+            recordType = recordType,
+            timeRangeFilter = TimeRangeFilter.between(startTime, endTime),
+            pageSize = pageSize,
+            pageToken = pageToken
+        )
+        val response = boundedRead("a page of ${recordType.simpleName}") { healthConnectClient.readRecords(request) }
+        return RecordPage(response.records, response.pageToken)
     }
 
     /**
@@ -432,8 +484,8 @@ class HealthConnectManager(
             // records that hold a single value are read in pages of LARGE_PAGE_SIZE: a week of
             // Fitbit calorie minutes in 3 calls instead of 11 (issue #73). A type whose large page
             // did not come back in time is read at the default size from the next sync on, so a
-            // slow phone does not lose it for good; asking again at once would double the wait
-            // when Health Connect does not answer at all.
+            // slow phone does not lose it for good; in a sync, asking again at once would double
+            // the wait when Health Connect does not answer at all.
             val largePages = !smallPages.getBoolean(type.name, false)
             val paged = try {
                 readAllRecordsResilient(recordType, startTime, endTime, if (largePages) LARGE_PAGE_SIZE else DEFAULT_PAGE_SIZE)
@@ -605,7 +657,18 @@ class HealthConnectManager(
         start: java.time.LocalDateTime,
         end: java.time.LocalDateTime,
         enabledTypes: Set<HealthDataType>
-    ): List<DailyTotals> {
+    ): List<DailyTotals> = dailyTotalsUnlessRefused(start, end, enabledTypes).orEmpty()
+
+    /**
+     * [readDailyTotalsBetween], but null when Health Connect refused them for its quota. A backfill
+     * has to know: the records of its window may all have been read ahead (issue #303), and then no
+     * refused read stops the window from going out without its totals.
+     */
+    suspend fun dailyTotalsUnlessRefused(
+        start: java.time.LocalDateTime,
+        end: java.time.LocalDateTime,
+        enabledTypes: Set<HealthDataType>
+    ): List<DailyTotals>? {
         val metrics = buildSet {
             if (HealthDataType.STEPS in enabledTypes) add(StepsRecord.COUNT_TOTAL)
             if (HealthDataType.DISTANCE in enabledTypes) add(DistanceRecord.DISTANCE_TOTAL)
@@ -621,7 +684,7 @@ class HealthConnectManager(
         return try {
             // Bounded like every read: daily totals that do not come back are left out of this
             // payload rather than holding the records behind them.
-            val response = bounded("the daily totals") {
+            val response = boundedRead("the daily totals") {
                 healthConnectClient.aggregateGroupByPeriod(
                     androidx.health.connect.client.request.AggregateGroupByPeriodRequest(
                         metrics = metrics,
@@ -645,7 +708,7 @@ class HealthConnectManager(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            emptyList()
+            if (ResilientReadLogic.isQuotaError(e)) null else emptyList()
         }
     }
 
@@ -949,7 +1012,7 @@ class HealthConnectManager(
                 sendingTypes,
                 withinBudget = { System.currentTimeMillis() - readStartedAt < READ_BUDGET_MS }
             ) { query ->
-                val result = bounded("a workout's totals") { healthConnectClient.aggregate(query.toAggregateRequest()) }
+                val result = boundedRead("a workout's totals") { healthConnectClient.aggregate(query.toAggregateRequest()) }
                 ExerciseTotals(
                     kcal = result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories,
                     meters = result[DistanceRecord.DISTANCE_TOTAL]?.inMeters
@@ -976,21 +1039,10 @@ class HealthConnectManager(
     }
 
     private suspend fun readMindfulnessData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<MindfulnessData> {
-        return try {
-            val availabilityStatus = healthConnectClient.features.getFeatureStatus(
-                HealthConnectFeatures.FEATURE_MINDFULNESS_SESSION
-            )
-            if (availabilityStatus != HealthConnectFeatures.FEATURE_STATUS_AVAILABLE) {
-                return emptyList()
-            }
-
-            readFiltered(HealthDataType.MINDFULNESS, MindfulnessSessionRecord::class, startTime, endTime, lastSync) { it.endTime }
-                .map { MindfulnessData(it.title, it.startTime, it.endTime, Duration.between(it.startTime, it.endTime), it.metadata.dataOrigin.packageName, it.metadata.id) }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
-        }
+        val availability = healthConnectClient.features.getFeatureStatus(HealthConnectFeatures.FEATURE_MINDFULNESS_SESSION)
+        if (availability != HealthConnectFeatures.FEATURE_STATUS_AVAILABLE) return emptyList()
+        return readFiltered(HealthDataType.MINDFULNESS, MindfulnessSessionRecord::class, startTime, endTime, lastSync) { it.endTime }
+            .map { MindfulnessData(it.title, it.startTime, it.endTime, Duration.between(it.startTime, it.endTime), it.metadata.dataOrigin.packageName, it.metadata.id) }
     }
 
     private suspend fun readBodyFatData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<BodyFatData> {
@@ -1014,14 +1066,8 @@ class HealthConnectManager(
     }
 
     private suspend fun readHrvData(startTime: Instant, endTime: Instant, lastSync: Watermark?): List<HrvData> {
-        return try {
-            readFiltered(HealthDataType.HEART_RATE_VARIABILITY, HeartRateVariabilityRmssdRecord::class, startTime, endTime, lastSync) { it.time }
-                .map { HrvData(it.heartRateVariabilityMillis, it.time, it.metadata.dataOrigin.packageName, it.metadata.id) }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
-        }
+        return readFiltered(HealthDataType.HEART_RATE_VARIABILITY, HeartRateVariabilityRmssdRecord::class, startTime, endTime, lastSync) { it.time }
+            .map { HrvData(it.heartRateVariabilityMillis, it.time, it.metadata.dataOrigin.packageName, it.metadata.id) }
     }
 
     fun isHealthConnectAvailable(): Boolean {

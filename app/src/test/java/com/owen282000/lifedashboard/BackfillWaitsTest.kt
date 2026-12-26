@@ -29,20 +29,18 @@ class BackfillWaitsTest {
     /** Coming back every ten minutes for the 55 reads the day still gives left none for the regular syncs. */
     @Test
     fun `the quota gets ten minutes while the day has reads left, and two hours when it has not`() {
-        val job = BackfillJob.start(days = 1437, types = listOf("STEPS"), now = 1_000L).copy(sentSinceQuota = 0)
-        fun after(payloads: Int) = BackfillWaits.afterQuota((1..payloads).fold(job) { at, _ -> at.afterWindow(10, 1_000L) }.sentSinceQuota).toMinutes()
-        assertEquals("nothing came back at all", 120L, after(0))
-        assertEquals("ten minutes of the day's quota", 120L, after(1))
-        assertEquals(120L, after(9))
-        assertEquals(10L, after(10))
-        assertEquals("a full quarter of an hour at 44 reads per window", 10L, after(22))
-        assertEquals("chunks of a dense window count too", 1, job.afterChunk(5, emptyMap(), setOf("STEPS"), emptySet(), 2_000L).sentSinceQuota)
+        fun after(calls: Int) = BackfillWaits.afterQuota(calls).toMinutes()
+        assertEquals("nothing came back at all", 120L, after(1))
+        assertEquals("ten minutes of the day's quota", 120L, after(8000 / (24 * 6)))
+        assertEquals("the same with the app on screen", 120L, after(16_000 / (24 * 6)))
+        assertEquals("ten minutes of the quarter's quota", 10L, after(1000 * 10 / 15))
+        assertEquals("with regular syncs taking part of it", 10L, after(1000 * 10 / 15 / 2))
     }
 
-    /** Few payloads before the first pause say nothing about the day: other reads may have gone before them. */
+    /** Few calls before the first pause say nothing about the day: other reads may have gone before them. */
     @Test
     fun `the first time the quota stops a job it gets ten minutes, however little went through`() {
-        fun wait(job: BackfillJob) = BackfillWaits.afterQuota(job.sentSinceQuota).toMinutes()
+        fun wait(job: BackfillJob) = BackfillWaits.afterQuota(job.callsSinceQuota).toMinutes()
         val new = BackfillJob.start(days = 30, types = listOf("STEPS"), now = 1_000L, id = "a")
         assertEquals(10L, wait(new))
         assertEquals(10L, wait(new.afterWindow(10, 1_000L)))
@@ -52,7 +50,7 @@ class BackfillWaitsTest {
         assertEquals(3, of1361.nextWindow)
         assertEquals(10L, wait(of1361.afterWindow(10, 1_000L)))
 
-        val paused = new.copy(sentSinceQuota = 0)
+        val paused = new.copy(callsSinceQuota = 0)
         assertEquals("a pause is remembered", 120L, wait(BackfillJob.decode(BackfillJob.encode(paused))!!))
         assertEquals("other types, another number of reads", 10L, wait(paused.restartedFor(listOf("WEIGHT"), 2_000L).afterWindow(10, 2_000L)))
     }

@@ -891,7 +891,7 @@ A Health Connect payload with records, and the payload of an empty backfill wind
 | Field | Meaning |
 |---|---|
 | `permission_granted` | Whether the app holds the read permission for the type |
-| `page_count` | Pages Health Connect returned |
+| `page_count` | Pages Health Connect returned. 0 in a backfill payload whose records came from pages the backfill had read before |
 | `raw_record_count` | Records Health Connect returned for the read range (samples, for heart rate, speed, power, the two cadences and skin temperature) |
 | `raw_min_time`, `raw_max_time` | Timestamp range of those records |
 | `raw_latest_modified_time` | Newest modification time among them |

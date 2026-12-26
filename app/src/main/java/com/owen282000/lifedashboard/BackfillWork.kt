@@ -105,8 +105,8 @@ object BackfillJobStore {
  * after a wait is ordinary work. Not a long-running foreground service: that needs a
  * foreground service type with its own permission and Play declaration, and a stop costs one
  * payload at most now. Reading Health Connect while the app is not in front needs the background
- * permission that Grant asks for, as every scheduled sync does; without it the read fails and
- * the job stops where it was, ready to be started again.
+ * permission that Grant asks for, as every scheduled sync does; without it Health Connect can
+ * refuse the read, or return nothing without an error.
  */
 object BackfillWork {
 

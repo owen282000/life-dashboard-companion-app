@@ -4,10 +4,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- A long backfill asks Health Connect for far less, so it pauses less often for the read quota. Asked for in [#303](https://github.com/owen282000/life-dashboard-companion-app/issues/303). Each run now reads a type once and fills many 3-day chunks from that, instead of reading every type again for every chunk. Four years with 41 types on took about 21,000 calls and now takes about 1,400 to 4,200, depending on your data and on how many runs it is split into. Your receiver gets the same data, and a backfill that was stopped before the update goes on where it was.
+
 ### Fixed
 
-- A long backfill waited longer and longer between its runs, up to hours, although every run delivered data. Reported by @Iteratrix in [#302](https://github.com/owen282000/life-dashboard-companion-app/issues/302), with the timings and the cause. After a run that sent something, the app now asks Android for the next one right away. When Health Connect's read quota ran out it waits ten minutes, or two hours when it looks like the quota for the day, so your regular syncs can still read. Android can hold a run back while the phone sleeps, and a very long history can still take more than a day. A backfill stuck in a long wait goes on when the app starts after the update.
+- A long backfill waited longer and longer between its runs, up to hours, although every run delivered data. Reported by @Iteratrix in [#302](https://github.com/owen282000/life-dashboard-companion-app/issues/302), with the timings and the cause. After a run that sent something, the app now asks Android for the next one right away. When Health Connect's read quota ran out it waits ten minutes, or two hours when it looks like the quota for the day, so your regular syncs can still read. Android can hold a run back while the phone sleeps. A backfill stuck in a long wait goes on when the app starts after the update.
 - The backfill's row in **Logs** says why Android stopped it, such as battery saver or Doze, or background time used up, on Android 12 and later. A run that was stopped before it sent anything has no row, as before. Runs in a row that ended the same way share one row, so a long backfill doesn't push your syncs out of the list.
+- A backfill chunk could be marked complete (`window_complete`) while heart rate variability or mindfulness could not be read. It now stops there and names the type, as it already did for every other type. A regular sync counts such a type as unread now too: with only those types on and no permission for them, it reports a failed sync instead of "No new data".
 
 ## [1.36.1] - 2026-12-18
 
