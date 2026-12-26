@@ -43,12 +43,6 @@ const val BACKFILL_DATA_TYPE = "health_connect_backfill"
 /** dataType of the one row a backfill run writes in the Logs tab, as in the iOS app. */
 const val BACKFILL_RUN_DATA_TYPE = "health_connect_backfill_run"
 
-// The status of that row, also in its payload.
-private const val STATUS_DONE = "done"
-private const val STATUS_PAUSED = "paused"
-private const val STATUS_STOPPED = "stopped"
-private const val STATUS_FAILED = "failed"
-
 class HealthSyncManager(
     private val context: Context,
     /** The app's own by default; the instrumented suite passes one with a wrapped client. */
@@ -614,8 +608,11 @@ class HealthSyncManager(
      * run again without end. When the enabled data types changed since the job started, it
      * starts over at the first window for the new ones and says so through [onRestarted].
      *
-     * One row in the Logs tab per run, not one per chunk: the chunks that went through are not
-     * logged, a chunk that failed is, per URL, and the run's row says how far it got.
+     * When [timeUp] says so, the run ends after the payload it is at, and the next run goes on
+     * from there. [stopCode] is asked for the WorkInfo.STOP_REASON_* when it is cancelled.
+     *
+     * One row in the Logs tab per run at most, not one per chunk: the chunks that went through
+     * are not logged, a chunk that failed is, per URL, and the run's row says how far it got.
      *
      * Holds the sync lock for its whole run. It draws the same sequence numbers a sync does,
      * and a sync beside it would interleave its payloads and counters with the backfill's; so a
@@ -626,22 +623,27 @@ class HealthSyncManager(
         job: BackfillJob,
         onWaiting: (Boolean) -> Unit = {},
         onProgress: (Int, Int) -> Unit = { _, _ -> },
-        onRestarted: () -> Unit = {}
+        onRestarted: () -> Unit = {},
+        timeUp: () -> Boolean = { false },
+        stopCode: () -> Int? = { null }
     ): BackfillRun = withContext(Dispatchers.IO) {
         SYNC_LOCK.withLockReportingWait(onWaiting) {
             val progress = BackfillProgress(job)
             try {
-                runBackfillLocked(progress, onProgress, onRestarted).also { run ->
+                runBackfillLocked(progress, onProgress, onRestarted, timeUp).also { run ->
                     logBackfillRun(progress, run.status, (run as? BackfillRun.Failed)?.failure)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
-                // Stopped: by Android, which runs the work again, or by Stop, which cleared the
-                // job so nothing is saved. Not a failure, but a stop before anything went
-                // through counts towards giving up, and what was sent still gets its row.
+                // Stopped: by Android, after which the work runs again, or by Stop, which cleared
+                // the job so nothing is saved. Not a failure, but a stop before anything went
+                // through counts towards giving up, and what was sent still gets its row. Only a
+                // stop by Android has a reason to name, and below Android 12 the missing job is
+                // the one thing that tells the two apart.
+                val byAndroid = BackfillJobStore.load(context)?.id == job.id
                 if (progress.chunks == 0) {
                     BackfillJobStore.saveIfCurrent(context, progress.job.afterIdleRun(System.currentTimeMillis()))
                 }
-                logBackfillRun(progress, STATUS_STOPPED, null)
+                logBackfillRun(progress, BackfillRunRow.STOPPED, null, if (byAndroid) stopCode() else null)
                 throw e
             }
         }
@@ -652,15 +654,17 @@ class HealthSyncManager(
 
     private val BackfillRun.status: String
         get() = when (this) {
-            is BackfillRun.Done -> STATUS_DONE
-            is BackfillRun.QuotaUsedUp -> STATUS_PAUSED
-            is BackfillRun.Failed -> STATUS_FAILED
+            is BackfillRun.Done -> BackfillRunRow.DONE
+            is BackfillRun.QuotaUsedUp -> BackfillRunRow.PAUSED
+            is BackfillRun.TimeUp -> BackfillRunRow.CONTINUES
+            is BackfillRun.Failed -> BackfillRunRow.FAILED
         }
 
     private suspend fun runBackfillLocked(
         progress: BackfillProgress,
         onProgress: (Int, Int) -> Unit,
-        onRestarted: () -> Unit
+        onRestarted: () -> Unit,
+        timeUp: () -> Boolean
     ): BackfillRun {
         fun failed(failure: BackfillFailure) = BackfillRun.Failed(progress.job, progress.sent, failure)
         fun save(job: BackfillJob) {
@@ -743,15 +747,16 @@ class HealthSyncManager(
                 }
                 // Health Connect refused a read for its quota, and refuses every further one
                 // for minutes (issue #73). What this chunk read is read again with it, so
-                // nothing is sent: the job pauses after its last payload and WorkManager runs it
-                // again after a backoff, until too many runs in a row sent nothing.
+                // nothing is sent: the job pauses after its last payload and runs again after a
+                // wait, until too many runs in a row sent nothing.
                 if (healthData.quotaExhausted) {
                     val now = System.currentTimeMillis()
-                    save(if (progress.chunks == 0) progress.job.afterIdleRun(now) else progress.job.copy(updatedAt = now))
+                    val wait = BackfillWaits.afterQuota(progress.job.sentSinceQuota)
+                    save((if (progress.chunks == 0) progress.job.afterIdleRun(now) else progress.job.copy(updatedAt = now)).copy(sentSinceQuota = 0))
                     return if (progress.job.givesUp) {
                         failed(BackfillFailure.NoProgress(completed, totalWindows))
                     } else {
-                        BackfillRun.QuotaUsedUp(progress.job, progress.sent)
+                        BackfillRun.QuotaUsedUp(progress.job, progress.sent, wait)
                     }
                 }
                 draining = healthData.cappedTypes
@@ -843,61 +848,74 @@ class HealthSyncManager(
                         now = System.currentTimeMillis()
                     )
                 )
+                if (timeUp()) return BackfillRun.TimeUp(progress.job, progress.sent)
             }
 
             save(progress.job.afterWindow(lastChunkRecords, System.currentTimeMillis()))
             onProgress(progress.job.nextWindow, totalWindows)
+            if (!progress.job.isFinished && timeUp()) return BackfillRun.TimeUp(progress.job, progress.sent)
         }
         BackfillJobStore.clear(context, progress.job.id)
         return BackfillRun.Done(progress.job, progress.sent)
     }
 
     /**
-     * The one row of a backfill run in the Logs tab, in the user's language. A run that sent
-     * nothing and neither finished, failed nor started over (stopped or paused right at its
-     * start) leaves none, so a job that WorkManager runs again a few times does not fill the
-     * tab with empty rows.
+     * The one row of a backfill run in the Logs tab, in the user's language, with why Android
+     * stopped it when it did ([stopCode]). A run that sent no payload and neither finished, failed
+     * nor started over (stopped or paused right at its start) leaves none, and runs in a row that
+     * ended the same way share one, so a job of many runs does not fill the tab; see
+     * [BackfillRunLog].
      */
-    private fun logBackfillRun(progress: BackfillProgress, status: String, failure: BackfillFailure?) {
+    private fun logBackfillRun(progress: BackfillProgress, status: String, failure: BackfillFailure?, stopCode: Int? = null) {
         val job = progress.job
-        val sent = progress.sent
-        if (sent == 0 && status != STATUS_DONE && status != STATUS_FAILED && !progress.restarted) return
+        if (progress.chunks == 0 && status != BackfillRunRow.DONE && status != BackfillRunRow.FAILED && !progress.restarted) return
+        val stopReason = stopCode?.let { BackgroundRun.stopReasonOf(it) }
+        val earlier = preferencesManager.getWebhookLogsWithoutPayloads(LogType.HEALTH_CONNECT).filter { it.dataType == BACKFILL_RUN_DATA_TYPE }
+        val (row, taken) = BackfillRunLog.merge(
+            BackfillRunRow(
+                status = status,
+                days = job.spanDays,
+                allHistory = job.days == BackfillJob.ALL_HISTORY,
+                windowsDone = job.nextWindow,
+                windowCount = job.windowCount,
+                recordsSent = progress.sent,
+                recordsSentByJob = job.recordsSent,
+                restarted = progress.restarted,
+                failure = failure?.code,
+                job = job.id,
+                stopReason = stopReason?.name,
+                stopCode = stopCode
+            ),
+            earlier.asSequence().map { BackfillRunRow.decode(preferencesManager.getWebhookLog(it.id)?.rawPayload) }
+        )
+        // The row that was there longest keeps its id, so its page stays that of a row that exists.
+        val replaced = earlier.take(taken).map { it.id }
         val res = context.resources
         val at = job.nextWindow + 1
         val note = listOfNotNull(
-            if (progress.restarted) res.getString(R.string.health_backfill_log_restarted) else null,
+            if (row.restarted) res.getString(R.string.health_backfill_log_restarted) else null,
             when (status) {
-                STATUS_DONE -> res.getQuantityString(R.plurals.health_backfill_log_done, job.recordsSent, job.spanDays, job.windowCount, job.recordsSent)
-                STATUS_PAUSED -> res.getString(R.string.health_backfill_log_paused, at, job.windowCount)
+                BackfillRunRow.DONE -> res.getQuantityString(R.plurals.health_backfill_log_done, job.recordsSent, job.spanDays, job.windowCount, job.recordsSent)
+                BackfillRunRow.PAUSED -> res.getString(R.string.health_backfill_log_paused, at, job.windowCount)
+                // Also for a run that handed over: the next one takes this row's place, unless Stop comes first.
                 else -> res.getString(R.string.health_backfill_log_stopped, at, job.windowCount)
             }
         ).joinToString(" ")
-        val summary = buildJsonObject {
-            put("backfill", true)
-            put("status", status)
-            put("days", job.spanDays)
-            put("all_history", job.days == BackfillJob.ALL_HISTORY)
-            put("windows_done", job.nextWindow)
-            put("window_count", job.windowCount)
-            put("records_sent", sent)
-            put("records_sent_by_job", job.recordsSent)
-            put("restarted", progress.restarted)
-            failure?.let { put("failure", it.code) }
-        }.toString()
         preferencesManager.addWebhookLog(
             WebhookLog(
-                id = java.util.UUID.randomUUID().toString(),
+                id = replaced.lastOrNull() ?: java.util.UUID.randomUUID().toString(),
                 timestamp = System.currentTimeMillis(),
                 url = preferencesManager.getHealthWebhookUrls().firstOrNull() ?: BACKFILL_DATA_TYPE,
                 statusCode = null,
-                success = status != STATUS_FAILED,
+                success = status != BackfillRunRow.FAILED,
                 errorMessage = failure?.let { BackfillTexts.failure(res, it) },
                 dataType = BACKFILL_RUN_DATA_TYPE,
-                recordCount = sent,
-                rawPayload = summary,
+                recordCount = row.recordsSent,
+                rawPayload = row.encode(),
                 logType = LogType.HEALTH_CONNECT.name,
-                note = note
-            )
+                note = listOfNotNull(note, stopReason?.let { res.getString(it.label) }).joinToString("\n")
+            ),
+            replacing = replaced.toSet()
         )
     }
 

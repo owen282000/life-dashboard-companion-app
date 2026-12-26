@@ -17,6 +17,7 @@ open class LifeDashboardApplication : Application() {
         // periodic work, a schedule with times, weekdays or quiet hours becomes self-repeating
         // one-time work. See SyncScheduler.
         SyncScheduler.rescheduleAll(this)
+        BackfillWork.reviveAtAppStart(this)
 
         ExportManager.removeStaleExports(this)
     }

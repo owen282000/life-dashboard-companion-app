@@ -48,6 +48,11 @@ data class BackfillJob(
      * payload went through. See [MAX_IDLE_RUNS].
      */
     val idleRuns: Int = 0,
+    /**
+     * Payloads that went through since Health Connect's quota last stopped a run, see
+     * [BackfillWaits.afterQuota]; null while it has not stopped one yet.
+     */
+    val sentSinceQuota: Int? = null,
     val updatedAt: Long
 ) {
     val windowCount: Int get() = windowCount(rangeStart, rangeEnd)
@@ -72,6 +77,7 @@ data class BackfillJob(
             draining = draining.sorted(),
             windowUnread = unread.sorted(),
             idleRuns = 0,
+            sentSinceQuota = sentSinceQuota?.plus(1),
             updatedAt = now
         )
 
@@ -85,6 +91,7 @@ data class BackfillJob(
             draining = null,
             windowUnread = emptyList(),
             idleRuns = 0,
+            sentSinceQuota = sentSinceQuota?.plus(1),
             updatedAt = now
         )
 
@@ -107,10 +114,14 @@ data class BackfillJob(
     /** The job once a run ended without delivering anything: the quota, or a stop before the first payload. */
     fun afterIdleRun(now: Long): BackfillJob = copy(idleRuns = idleRuns + 1, updatedAt = now)
 
+    /** True when a payload went through since the job stood at [earlier], also when the types changed and it began again. */
+    fun deliveredSince(earlier: BackfillJob): Boolean =
+        idleRuns == 0 && (nextWindow != earlier.nextWindow || chunksSent != earlier.chunksSent || recordsSent != earlier.recordsSent)
+
     /**
-     * True when [MAX_IDLE_RUNS] runs in a row delivered nothing. WorkManager would run it again
-     * for as long as the work exists, hours apart in the end, sending nothing and holding the
-     * sync lock each time; this ends it, and starting it again continues where it stopped.
+     * True when [MAX_IDLE_RUNS] runs in a row delivered nothing. It would be run again without
+     * end, sending nothing and holding the sync lock each time; this ends it, and starting it
+     * again continues where it stopped.
      */
     val givesUp: Boolean get() = idleRuns >= MAX_IDLE_RUNS
 
@@ -140,9 +151,9 @@ data class BackfillJob(
         val ALL_HISTORY_NOT_BEFORE: Instant = Instant.parse("2000-01-01T00:00:00Z")
 
         /**
-         * Runs in a row without a delivery before a job gives up. With the backoff of
-         * [BackfillWork] (one minute, doubling) the sixth comes half an hour or more after the
-         * first.
+         * Runs in a row without a delivery before a job gives up. With the waits of
+         * [BackfillWaits] the sixth comes half an hour or more after the first when Android stops
+         * them, and ten hours or more when Health Connect's read quota does.
          */
         const val MAX_IDLE_RUNS = 6
 
@@ -304,8 +315,11 @@ sealed interface BackfillRun {
     /** Every window went through; the job is cleared. */
     data class Done(override val job: BackfillJob, override val sent: Int) : BackfillRun
 
-    /** Health Connect's read quota is used up; the job stays and continues after a backoff. */
-    data class QuotaUsedUp(override val job: BackfillJob, override val sent: Int) : BackfillRun
+    /** Health Connect's read quota is used up; the job stays and continues after [wait]. */
+    data class QuotaUsedUp(override val job: BackfillJob, override val sent: Int, val wait: Duration) : BackfillRun
+
+    /** The run had its time, see [BackfillWaits.RUN_TIME]; the job stays and continues in the next run. */
+    data class TimeUp(override val job: BackfillJob, override val sent: Int) : BackfillRun
 
     /** A delivery, a read or the setup failed; the job stays, and starting it again continues it. */
     data class Failed(override val job: BackfillJob, override val sent: Int, val failure: BackfillFailure) : BackfillRun
@@ -328,7 +342,7 @@ sealed interface BackfillStatus {
 
     /**
      * Queued or running at window [done] of [total]. [waiting]: it waits for a sync that holds
-     * the lock. [paused]: Android or the quota stopped it, and WorkManager runs it again later.
+     * the lock. [paused]: Android or the quota stopped it, and it goes on by itself later.
      * [restarted]: the enabled data types changed since it started, so it began again at the
      * first window.
      */

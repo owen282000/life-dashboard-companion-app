@@ -56,6 +56,7 @@ class AppStateRule : TestRule {
         fun reset() {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             WorkGate.open = false
+            WorkGate.build = null
             WorkManager.getInstance(context).apply {
                 cancelAllWork().result.get()
                 pruneWork().result.get()

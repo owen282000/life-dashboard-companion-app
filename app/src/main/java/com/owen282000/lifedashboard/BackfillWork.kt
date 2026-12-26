@@ -4,6 +4,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.res.Resources
+import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
 import androidx.work.BackoffPolicy
@@ -13,18 +15,25 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withContext
+import java.time.Duration
+import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * The stored [BackfillJob]: one in the app's preferences, a few numbers and no health data.
@@ -77,11 +86,23 @@ object BackfillJobStore {
 /**
  * The backfill as unique WorkManager work (P2-14). It used to run in the screen's coroutine, so
  * it died with the screen or the process and a rerun started at the first window again. Now the
- * job is in [BackfillJobStore] and [BackfillWorker] runs it; when Android stops the worker,
- * WorkManager runs it again and it continues after the last payload that went through.
+ * job is in [BackfillJobStore] and [BackfillWorker] runs it, in as many runs as it takes; each
+ * continues after the last payload that went through.
  *
- * Expedited, because the user just asked for it, and falling back to ordinary work when the
- * app's expedited quota is used up. Not a long-running foreground service: that needs a
+ * Every run is a request of its own (#302). A run that did not finish the job puts the next one in
+ * its own place, after the wait [BackfillWaits] gives, whether it ended by itself or Android
+ * stopped it. The same request run again would keep WorkManager's count of attempts, which makes
+ * the wait double for the whole life of the job, and would never be expedited again either.
+ *
+ * Putting it in its place (REPLACE) cancels the run that asks for it, which is why that is the
+ * last thing a run does, and why it ends in a retry: should the process die before the new
+ * request is stored, the old one is still there and WorkManager runs that. There is one request
+ * at any moment, so never two backfills at once; chaining the next run behind this one (APPEND)
+ * would leave both when Android stops this one after it asked.
+ *
+ * Expedited when it need not wait, because the user asked for it, and falling back to ordinary
+ * work when the app's expedited quota is used up. Expedited work cannot have a delay, so a run
+ * after a wait is ordinary work. Not a long-running foreground service: that needs a
  * foreground service type with its own permission and Play declaration, and a stop costs one
  * payload at most now. Reading Health Connect while the app is not in front needs the background
  * permission that Grant asks for, as every scheduled sync does; without it the read fails and
@@ -99,8 +120,23 @@ object BackfillWork {
     internal const val KEY_FAILURE = "failure"
     internal const val KEY_DETAIL = "detail"
 
-    /** The first retry after a quota stop; WorkManager doubles it each time. Health Connect refills within minutes. */
+    /** On every request since each run has its own; one without it was left by a version up to 1.36.1. */
+    private const val TAG_ONE_RUN = "lifedashboard.backfill.one_run"
+
+    /** On a run that follows another, as opposed to one the user just started. */
+    private const val TAG_CONTINUES = "lifedashboard.backfill.continues"
+
+    /** WorkManager's own backoff, for a run whose process died before it could ask for the next one. */
     private const val BACKOFF_MINUTES = 1L
+
+    /** How long the next run may take to start before the screen calls the backfill paused. */
+    private const val HANDOVER_MILLIS = 10_000L
+
+    /**
+     * Held while the stored job and its work change together, so a run that asks for the next one
+     * and a Stop from the screen cannot pass each other: the job would be gone and its work back.
+     */
+    private val lock = Any()
 
     /**
      * Starts a backfill of [days], or continues the stopped one of that length and types.
@@ -123,17 +159,61 @@ object BackfillWork {
         } else {
             null
         }
-        BackfillJobStore.startOrContinue(context, days, now, earliest)
-        val request = OneTimeWorkRequestBuilder<BackfillWorker>()
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            // Without a network every delivery fails; waiting for one is what the user wants.
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
-            .build()
-        workManager.enqueueUniqueWork(WORK_NAME, if (active) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
+        synchronized(lock) {
+            BackfillJobStore.startOrContinue(context, days, now, earliest)
+            workManager.enqueueUniqueWork(WORK_NAME, if (active) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request(Duration.ZERO))
+        }
         // Screen Time has no history beyond its week; its next sync sends the slots of all seven days again.
         PreferencesManager(context).setScreenTimeSlotsDeliveredDay(null)
         BackfillStart.STARTED
+    }
+
+    private fun request(wait: Duration, continues: Boolean = false): OneTimeWorkRequest =
+        OneTimeWorkRequestBuilder<BackfillWorker>()
+            // Without a network every delivery fails; waiting for one is what the user wants.
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
+            .apply {
+                if (wait.isZero) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) else setInitialDelay(wait)
+                if (continues) addTag(TAG_CONTINUES)
+            }
+            .addTag(TAG_ONE_RUN)
+            .build()
+
+    /**
+     * Puts the next run of the job [jobId] in the place of the work [workId], after [wait]. Does
+     * nothing when the job was stopped or another one started since, or when [workId] was replaced
+     * already: a run that is still winding down must not push aside the one that follows it.
+     */
+    internal fun continueAs(context: Context, workId: UUID, jobId: String, wait: Duration) = synchronized(lock) {
+        if (BackfillJobStore.load(context)?.id != jobId) return@synchronized
+        val workManager = WorkManager.getInstance(context)
+        if (workManager.getWorkInfosForUniqueWork(WORK_NAME).get().none { it.id == workId && !it.state.isFinished }) return@synchronized
+        workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request(wait, continues = true))
+    }
+
+    /**
+     * Called when the app starts. A job left by a version up to 1.36.1 can stand in the backoff of
+     * its one request, up to five hours; it goes on after the wait its own idle runs give instead.
+     * A request of this version only gets there when the process died, and is left alone: should the
+     * backfill itself crash the app, a new one at every start would run it again without end.
+     */
+    fun reviveAtAppStart(context: Context) {
+        val appContext = context.applicationContext
+        thread(name = "backfill-revive") {
+            try {
+                revive(appContext)
+            } catch (e: Exception) {
+                Log.w("BackfillWork", "Could not look for a backfill of an earlier version", e)
+            }
+        }
+    }
+
+    internal fun revive(context: Context) {
+        val job = BackfillJobStore.load(context) ?: return
+        val waiting = WorkManager.getInstance(context).getWorkInfosForUniqueWork(WORK_NAME).get()
+            .firstOrNull { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 && TAG_ONE_RUN !in it.tags } ?: return
+        continueAs(context, waiting.id, job.id, BackfillWaits.afterStop(delivered = job.idleRuns == 0, job.idleRuns))
     }
 
     /**
@@ -148,7 +228,7 @@ object BackfillWork {
     }
 
     /** Stops the backfill and forgets the job. What was sent stays with the receiver. */
-    fun cancel(context: Context) {
+    fun cancel(context: Context) = synchronized<Unit>(lock) {
         BackfillJobStore.clear(context)
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
     }
@@ -157,14 +237,29 @@ object BackfillWork {
     fun stopped(context: Context, now: Long = System.currentTimeMillis()): BackfillJob? =
         BackfillJobStore.load(context)?.takeIf { BackfillJob.continues(it, it.days, BackfillJobStore.enabledTypes(context), now) }
 
-    /** The backfill's state, from its work; it keeps coming after the screen was left and opened again. */
+    /**
+     * The backfill's state, from its work; it keeps coming after the screen was left and opened
+     * again. One run follows another in a single write to WorkManager's database, so nothing in
+     * between reads as finished or gone. A next run that starts at once goes on as running, and is
+     * only called paused when Android takes longer than [HANDOVER_MILLIS] to start it.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun status(context: Context): Flow<BackfillStatus> =
         WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(WORK_NAME)
-            // After a replace the cancelled work is listed next to the new one; the new one counts.
-            .map { infos -> statusOf(infos.firstOrNull { !it.state.isFinished } ?: infos.lastOrNull(), context) }
+            .transformLatest { infos ->
+                val info = infos.firstOrNull { !it.state.isFinished } ?: infos.lastOrNull()
+                val status = statusOf(info, context)
+                emit(status)
+                if (info != null && TAG_CONTINUES in info.tags && status is BackfillStatus.Running && !info.isRunning && !status.paused) {
+                    delay(HANDOVER_MILLIS)
+                    emit(status.copy(paused = true))
+                }
+            }
             // Not made distinct: after Stop and a new start, the new work can report exactly what
             // the stopped one last did, and the screen, which ignored the stopped one, needs it.
             .flowOn(Dispatchers.IO)
+
+    private val WorkInfo.isRunning: Boolean get() = state == WorkInfo.State.RUNNING
 
     private fun statusOf(info: WorkInfo?, context: Context): BackfillStatus {
         info ?: return BackfillStatus.Idle
@@ -182,13 +277,13 @@ object BackfillWork {
                     restarted = progress.getBoolean(KEY_RESTARTED, false)
                 )
             }
-            // Queued: not started yet, or run before and waiting for its retry.
+            // Queued: not started yet, or waiting before the job goes on.
             WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> {
                 val job = BackfillJobStore.load(context)
                 BackfillStatus.Running(
                     done = job?.nextWindow ?: 0,
                     total = job?.windowCount ?: 1,
-                    paused = info.runAttemptCount > 0
+                    paused = info.runAttemptCount > 0 || info.initialDelayMillis > 0
                 )
             }
         }
@@ -239,16 +334,21 @@ object BackfillTexts {
  * Runs the stored [BackfillJob] from where it stands, under the sync lock like every sync. Each
  * payload that went through is saved before the next is read, so whatever stops this worker
  * (Android, the quota, a failed delivery, the process dying) costs at most the payload in
- * flight. A stop is a cancellation, rethrown, and WorkManager runs the work again by itself; the
- * quota asks for a retry with backoff; a failure ends the work and keeps the job. Runs that
- * deliver nothing are counted, and the job gives up after [BackfillJob.MAX_IDLE_RUNS].
+ * flight. A run that had its time, that Android stopped (a cancellation, rethrown) or that the
+ * quota stopped asks for the next one, see [BackfillWork]; a failure ends the work and keeps the
+ * job. Runs that deliver nothing are counted, and the job gives up after
+ * [BackfillJob.MAX_IDLE_RUNS].
  */
-class BackfillWorker(
+class BackfillWorker @JvmOverloads constructor(
     appContext: Context,
-    workerParams: WorkerParameters
+    workerParams: WorkerParameters,
+    /** The defaults are what WorkManager builds it with; the instrumented suite passes a wrapped client or a shorter time. */
+    private val syncManager: HealthSyncManager = HealthSyncManager(appContext),
+    private val runTime: Duration = BackfillWaits.RUN_TIME
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val endAt = SystemClock.elapsedRealtime() + runTime.toMillis()
         // Cancelled and cleared between being queued and running: nothing to do.
         val job = BackfillJobStore.load(applicationContext) ?: return@withContext Result.success()
         if (job.isFinished) {
@@ -259,7 +359,7 @@ class BackfillWorker(
         var restarted = false
         setProgress(BackfillWork.progressData(at.first, at.second, waiting = false, restarted = false))
         val run = try {
-            HealthSyncManager(applicationContext).runBackfill(
+            syncManager.runBackfill(
                 job,
                 onWaiting = { waiting -> setProgressAsync(BackfillWork.progressData(at.first, at.second, waiting, restarted)) },
                 onProgress = { done, total ->
@@ -270,9 +370,14 @@ class BackfillWorker(
                     restarted = true
                     at = 0 to at.second
                     setProgressAsync(BackfillWork.progressData(0, at.second, waiting = false, restarted = true))
-                }
+                },
+                timeUp = { SystemClock.elapsedRealtime() >= endAt },
+                stopCode = ::stopCode
             )
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
+            BackfillJobStore.load(applicationContext)?.let { stored ->
+                goOn(job, BackfillWaits.afterStop(stored.deliveredSince(job), stored.idleRuns))
+            }
             throw e
         } catch (e: Exception) {
             val failure = BackfillFailure.Unexpected(e.message ?: e.javaClass.simpleName)
@@ -280,9 +385,16 @@ class BackfillWorker(
         }
         when (run) {
             is BackfillRun.Done -> Result.success(workDataOf(BackfillWork.KEY_RECORDS to run.job.recordsSent))
-            is BackfillRun.QuotaUsedUp -> Result.retry()
+            is BackfillRun.TimeUp -> goOn(job, Duration.ZERO)
+            is BackfillRun.QuotaUsedUp -> goOn(job, run.wait)
             is BackfillRun.Failed -> Result.failure(BackfillWork.failureData(run.failure, run.job.nextWindow, run.job.windowCount))
         }
+    }
+
+    /** Asks for the next run of [job] after [wait]. The retry only counts when that did not come through. */
+    private fun goOn(job: BackfillJob, wait: Duration): Result {
+        BackfillWork.continueAs(applicationContext, id, job.id, wait)
+        return Result.retry()
     }
 
     /**

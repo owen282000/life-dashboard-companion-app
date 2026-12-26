@@ -798,10 +798,10 @@ class PreferencesManager(context: Context) {
     fun getWebhookLogsWithoutPayloads(filterType: LogType? = null): List<WebhookLog> =
         logStore.getAllWithoutPayloads(filterType)
 
-    fun addWebhookLog(log: WebhookLog) {
+    fun addWebhookLog(log: WebhookLog, replacing: Set<String> = emptySet()) {
         // A Receive row's payload is the per-reading lines, already without values unless the
         // user keeps full payloads, so it is stored whole rather than cut at the size limit.
-        logStore.add(log, keepFullPayloads = keepFullPayloads() || log.direction == LogDirection.IN.name)
+        logStore.add(log, keepFullPayloads = keepFullPayloads() || log.direction == LogDirection.IN.name, replacing = replacing)
     }
 
     fun clearWebhookLogs(filterType: LogType? = null) {

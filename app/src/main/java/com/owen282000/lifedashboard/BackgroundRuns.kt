@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import android.os.SystemClock
+import androidx.annotation.StringRes
 import androidx.core.content.edit
 import androidx.work.ListenableWorker
 import androidx.work.WorkInfo
@@ -46,25 +47,25 @@ data class BackgroundRun(
         val merges: Boolean get() = this == NOTHING_NEW
     }
 
-    /** Why Android stopped a run, in a few groups that say what to change. */
-    enum class StopReason {
+    /** Why Android stopped a run, in a few groups that say what to change; [label] is how the Logs tab words it. */
+    enum class StopReason(@get:StringRes val label: Int) {
         /** Doze or battery saver. */
-        BATTERY,
+        BATTERY(R.string.ld_logs_runs_reason_battery),
 
         /** Restricted battery use, or the app on standby. */
-        RESTRICTED,
+        RESTRICTED(R.string.ld_logs_runs_reason_restricted),
 
         /** The share of background time Android gives the app was used up. */
-        QUOTA,
+        QUOTA(R.string.ld_logs_runs_reason_quota),
 
         /** A condition of the work no longer held. */
-        CONSTRAINTS,
+        CONSTRAINTS(R.string.ld_logs_runs_reason_constraints),
 
         /** The run took longer than Android allows a background job. */
-        TIME_LIMIT,
+        TIME_LIMIT(R.string.ld_logs_runs_reason_time_limit),
 
         /** The system for its own reasons, or one Android did not say. */
-        OTHER
+        OTHER(R.string.ld_logs_runs_reason_other)
     }
 
     /** Why a run read nothing, in the cases the app can name. */
@@ -168,6 +169,10 @@ class BackgroundRunStore(private val prefs: SharedPreferences) {
     }
 }
 
+/** The WorkInfo.STOP_REASON_* of a stopped worker; Android names it from 12 on. */
+internal fun ListenableWorker.stopCode(): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) stopReason else WorkInfo.STOP_REASON_UNKNOWN
+
 /**
  * Notes one run of a worker in [BackgroundRunStore], when [SyncScheduler] scheduled it. A sync
  * from the screen, the tile or a broadcast is not a background run, and notes nothing.
@@ -182,11 +187,10 @@ class BackgroundRunRecorder(private val worker: ListenableWorker, private val so
 
     /**
      * For a worker Android stopped. WorkManager sets the reason before it cancels the coroutine,
-     * so it is there by the time the CancellationException arrives. Android names it from 12 on.
+     * so it is there by the time the CancellationException arrives.
      */
     fun stopped() {
-        val reason = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) worker.stopReason else WorkInfo.STOP_REASON_UNKNOWN
-        note(BackgroundRun.Outcome.STOPPED, BackgroundRun.stopReasonOf(reason))
+        note(BackgroundRun.Outcome.STOPPED, BackgroundRun.stopReasonOf(worker.stopCode()))
     }
 
     private fun note(outcome: BackgroundRun.Outcome, stopReason: BackgroundRun.StopReason?, readProblem: BackgroundRun.ReadProblem? = null) {
