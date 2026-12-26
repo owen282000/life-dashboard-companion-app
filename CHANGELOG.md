@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.36.2] - 2026-12-26
+
 ### Changed
 
 - A long backfill asks Health Connect for far less, so it pauses less often for the read quota. Asked for in [#303](https://github.com/owen282000/life-dashboard-companion-app/issues/303). Each run now reads a type once and fills many 3-day chunks from that, instead of reading every type again for every chunk. Four years with 41 types on took about 21,000 calls and now takes about 1,400 to 4,200, depending on your data and on how many runs it is split into. Your receiver gets the same data, and a backfill that was stopped before the update goes on where it was.
@@ -1260,7 +1262,8 @@ Details on the scheduling rules and the bucketed payload shape are in [docs/feat
 
 See the [GitHub Releases](https://github.com/owen282000/life-dashboard-companion-app/releases) for full notes. Highlights: HMAC payload signing and smart retries (1.4.x), menstruation data types and resilient reads (1.3.x), payload pagination and bounded batches (1.2.x), initial Health Connect and Screen Time sync (1.0.0).
 
-[Unreleased]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.36.1...HEAD
+[Unreleased]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.36.2...HEAD
+[1.36.2]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.36.1...1.36.2
 [1.36.1]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.36.0...1.36.1
 [1.36.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.35.0...1.36.0
 [1.35.0]: https://github.com/owen282000/life-dashboard-companion-app/compare/1.34.0...1.35.0
