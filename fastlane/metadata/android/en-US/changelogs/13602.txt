@@ -1,0 +1,5 @@
+Fixed
+- A long backfill no longer waits hours between its runs. It goes on right away, and only pauses when Health Connect's read limit is reached.
+- A long backfill asks Health Connect for far less, so it hits that limit much less often.
+- Logs says why Android stopped a backfill.
+Full release notes: https://github.com/owen282000/life-dashboard-companion-app/releases/tag/1.36.2
