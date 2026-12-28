@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A sync that went out while Home Assistant was starting could be lost. Home Assistant answers with an empty `200` until it has loaded the Life Dashboard integration, and the app took that as delivered. Once the integration has answered at an address, the app now treats an empty answer there as not received: it tries again, keeps the payload in the outbox, and says why in **Logs**. With several destinations, a payload that another one took is still not sent again. The same goes for an integration that is disabled or removed in Home Assistant, so remove an address you no longer use from the app. Other receivers are not affected. The app learns which address is the integration's from the first sync after the update. For a webhook through Home Assistant Cloud with **Receive** off, tap **Send test** on its page once. See [webhook.md](docs/webhook.md#an-empty-answer-from-home-assistant).
+
 ## [1.36.2] - 2026-12-26
 
 ### Changed

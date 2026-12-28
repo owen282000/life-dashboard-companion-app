@@ -323,12 +323,25 @@ object WriteBackPayload {
                 is WriteBackResponse.Rejected -> PingAnswer.BAD_SIGNATURE
                 else -> PingAnswer.UNSIGNED
             }
-            is Signed.Answer -> {
-                val inReplyTo = (signed.root?.get("writeback") as? JsonObject)?.string("in_reply_to")
-                if (inReplyTo != null && WebhookSupport.signaturesMatch(inReplyTo, requestSignature)) PingAnswer.CONFIRMED
-                else PingAnswer.NOT_IN_REPLY
-            }
+            is Signed.Answer -> if (signed.root.isInReplyTo(requestSignature)) PingAnswer.CONFIRMED else PingAnswer.NOT_IN_REPLY
         }
+    }
+
+    private fun JsonObject?.isInReplyTo(requestSignature: String): Boolean {
+        val inReplyTo = (this?.get("writeback") as? JsonObject)?.string("in_reply_to") ?: return false
+        return WebhookSupport.signaturesMatch(inReplyTo, requestSignature)
+    }
+
+    /**
+     * Whether this answer proves that the Life Dashboard integration took the request: signed
+     * with the destination's secret, in the body or in the header, in reply to this very
+     * request, and announcing a write-back protocol, which the Life Dashboard Stack does not.
+     * The number of that protocol and the age of the answer do not matter here. The iOS app
+     * decides the same way.
+     */
+    fun isFromIntegration(body: ByteArray, signatureHeader: String?, secret: String, requestSignature: String): Boolean {
+        val root = (signedAnswer(body, signatureHeader, secret, oversized = false) as? Signed.Answer)?.root ?: return false
+        return (root["life_dashboard"] as? JsonObject)?.long("writeback") != null && root.isInReplyTo(requestSignature)
     }
 
     /**

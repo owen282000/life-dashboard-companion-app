@@ -373,8 +373,8 @@ class HealthSyncManager(
                 SyncStatusStore.record(context, postResult.isSuccess, if (postResult.isSuccess) totalRecords else 0, LogType.HEALTH_CONNECT)
 
                 // What the integration sent back rides on this same round trip; the outbox
-                // only ever holds the plain payload, since a drained payload's answer is never
-                // read and the acks it carried stay stored until one is.
+                // only ever holds the plain payload: a drained payload asks for no readings, and
+                // the acks it carried stay stored until a request to the source delivers them.
                 if (sourcePost != null) {
                     postedToSource = true
                     receive(writeBack, sourcePost, postResult)
