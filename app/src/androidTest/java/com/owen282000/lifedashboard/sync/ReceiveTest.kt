@@ -22,6 +22,7 @@ import com.owen282000.lifedashboard.PendingSyncStore
 import com.owen282000.lifedashboard.ReceiveLogLine
 import com.owen282000.lifedashboard.SyncStatusStore
 import com.owen282000.lifedashboard.TestPing
+import com.owen282000.lifedashboard.WebhookSupport
 import com.owen282000.lifedashboard.WriteBackLedger
 import com.owen282000.lifedashboard.WriteBackReport
 import com.owen282000.lifedashboard.WriteBackType
@@ -435,9 +436,34 @@ class ReceiveTest {
         newer.mode = FakeIntegration.Mode.STALE
         assertTrue(ping().isSuccess)
 
+        // The integration has answered here, so an empty 200 is Home Assistant's own.
         receiver.respond(TestSetup.HEALTH_PATH, 200)
+        assertEquals(WebhookSupport.INTEGRATION_SILENT_MESSAGE, ping().exceptionOrNull()?.message)
+
+        receiver.respond("/other", 200)
+        prefs.setHealthWebhookUrls(listOf(receiver.url("/other")))
         assertTrue("a receiver that is not the integration is not checked", ping().isSuccess)
         assertEquals(0, PendingSyncStore.forContext(context).size())
+    }
+
+    /**
+     * While Home Assistant starts it answers the webhook with an empty 200, before the
+     * integration is there. The payload stays in the outbox and arrives with the next sync.
+     */
+    @Test
+    fun anEmptyAnswerFromAStartingHomeAssistantKeepsThePayload() = runBlocking {
+        receiveSetup()
+        TestSetup.syncManager().performSync().getOrThrow()
+
+        receiver.respond(TestSetup.HEALTH_PATH, 200)
+        fixture.insert(fixture.steps(12, ago(30), ago(20)))
+        TestSetup.syncManager().performSync()
+        assertEquals("kept", 1, PendingSyncStore.forContext(context).size())
+
+        receiver.route(TestSetup.HEALTH_PATH, integration::handle)
+        TestSetup.syncManager().performSync().getOrThrow()
+        assertEquals(0, PendingSyncStore.forContext(context).size())
+        assertEquals("delivered once", 1, integration.seen.count { it.body["steps"] != null })
     }
 
     /**
