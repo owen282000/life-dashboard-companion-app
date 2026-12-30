@@ -167,6 +167,7 @@
         <item quantity="other">%1$d दिन का बैकफ़िल पूरा हुआ: %2$d हिस्से, %3$d रिकॉर्ड</item>
     </plurals>
     <string name="health_backfill_log_paused">%2$d में से हिस्सा %1$d पर रुका: Health Connect का पढ़ने का कोटा खत्म हो गया है। यह अपने आप जारी रहेगा</string>
+    <string name="health_backfill_log_needs_app">%2$d में से हिस्सा %1$d पर रुका: Health Connect ऐप को बंद रहने पर पढ़ने नहीं देता। ऐप खोलने पर यह जारी रहेगा</string>
     <string name="health_backfill_log_restarted">यह बैकफ़िल शुरू होने के बाद डेटा टाइप बदल गए, इसलिए यह पहले हिस्से से फिर शुरू हुआ।</string>
     <string name="health_backfill_log_stopped">%2$d में से हिस्सा %1$d पर रुका</string>
     <string name="health_backfill_grant_history">इतिहास का ऐक्सेस दें</string>
@@ -821,6 +822,7 @@
         <item quantity="other">%1$s रिकॉर्ड भेजे गए। आप यह स्क्रीन छोड़ सकते हैं।</item>
     </plurals>
     <string name="ld_backfill_can_leave">आप यह स्क्रीन छोड़ सकते हैं।</string>
+    <string name="ld_backfill_keep_open">ऐप को स्क्रीन पर खुला रखें। Health Connect ऐप को बंद रहने पर पढ़ने नहीं देता, इसलिए ऐप छोड़ने पर इतिहास भेजना रुक जाता है और वापस आने पर जारी रहता है।</string>
     <plurals name="ld_backfill_records_sent">
         <item quantity="one">%1$s रिकॉर्ड भेजा गया</item>
         <item quantity="other">%1$s रिकॉर्ड भेजे गए</item>

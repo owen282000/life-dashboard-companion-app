@@ -159,6 +159,7 @@
         <item quantity="other">%1$d日分の過去データ送信が完了しました：%2$dブロック、%3$d件のレコード</item>
     </plurals>
     <string name="health_backfill_log_paused">%2$dブロック中%1$dブロック目で一時停止しました：ヘルスコネクトの読み取り上限に達しました。自動的に再開します</string>
+    <string name="health_backfill_log_needs_app">%2$dブロック中%1$dブロック目で一時停止しました：Health Connectはアプリが閉じている間の読み取りを許可していません。アプリを開くと再開します</string>
     <string name="health_backfill_log_restarted">この過去データ送信の開始後にデータタイプが変わったため、最初のブロックからやり直しました。</string>
     <string name="health_backfill_log_stopped">%2$dブロック中%1$dブロック目で停止しました</string>
     <string name="health_backfill_grant_history">履歴へのアクセスを許可</string>
@@ -789,6 +790,7 @@
         <item quantity="other">%1$s件のレコードを送信しました。この画面を離れても大丈夫です。</item>
     </plurals>
     <string name="ld_backfill_can_leave">この画面を離れても大丈夫です。</string>
+    <string name="ld_backfill_keep_open">アプリを画面に表示したままにしてください。Health Connectはアプリが閉じている間の読み取りを許可していないため、アプリを離れると履歴の送信は一時停止し、戻ると再開します。</string>
     <plurals name="ld_backfill_records_sent">
         <item quantity="other">%1$s件のレコードを送信済み</item>
     </plurals>

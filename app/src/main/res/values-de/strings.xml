@@ -167,6 +167,7 @@
         <item quantity="other">Nachtragen von %1$d Tagen fertig: %2$d Blöcke, %3$d Datensätze</item>
     </plurals>
     <string name="health_backfill_log_paused">Pausiert bei Block %1$d von %2$d: das Lesekontingent von Health Connect ist aufgebraucht; geht von selbst weiter</string>
+    <string name="health_backfill_log_needs_app">Pausiert bei Block %1$d von %2$d: Health Connect lässt die App nicht lesen, solange sie geschlossen ist; geht weiter, sobald du die App öffnest</string>
     <string name="health_backfill_log_restarted">Die Datentypen haben sich seit dem Start geändert, deshalb hat das Nachtragen beim ersten Block neu begonnen.</string>
     <string name="health_backfill_log_stopped">Angehalten bei Block %1$d von %2$d</string>
     <string name="health_backfill_grant_history">Verlaufszugriff erteilen</string>
@@ -818,6 +819,7 @@
         <item quantity="other">%1$s Datensätze gesendet. Du kannst diesen Bildschirm verlassen.</item>
     </plurals>
     <string name="ld_backfill_can_leave">Du kannst diesen Bildschirm verlassen.</string>
+    <string name="ld_backfill_keep_open">Lass die App auf dem Bildschirm. Health Connect lässt sie nicht lesen, solange sie geschlossen ist. Das Nachtragen pausiert daher, wenn du die App verlässt, und geht weiter, sobald du zurück bist.</string>
     <plurals name="ld_backfill_records_sent">
         <item quantity="one">%1$s Datensatz gesendet</item>
         <item quantity="other">%1$s Datensätze gesendet</item>

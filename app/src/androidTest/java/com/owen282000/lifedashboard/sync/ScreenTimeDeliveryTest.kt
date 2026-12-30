@@ -110,7 +110,7 @@ class ScreenTimeDeliveryTest {
             ScreenTimeSyncManager(context).performSync().getOrThrow()
             val blocked = receiver.exchanges.last().text
             assertEquals(emptyList<String>(), Schema.errors(blocked))
-            assertFalse("the app left out is not in the payload", blocked.contains(chosen))
+            assertFalse("the app left out is not in the payload", blocked.contains("\"$chosen\""))
             val body = Conservation.parse(blocked)
             assertEquals("blocklist", body.str("app_filter"))
             body.arr("screen_time").orEmpty().map { it as JsonObject }.forEach { day ->

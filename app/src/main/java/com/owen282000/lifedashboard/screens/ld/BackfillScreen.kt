@@ -170,11 +170,26 @@ private fun BackfillChoice(state: HealthUiState, viewModel: HealthConnectViewMod
         LDGap(4.dp)
         LDButton(stringResource(R.string.health_backfill_grant_history), kind = LDButtonKind.Ghost, onClick = viewModel::requestHistoryPermission)
     }
+    KeepAppOpen(state, viewModel)
     LDGap(12.dp)
     LDButton(stringResource(R.string.ld_backfill_start, BackfillTexts.length(resources, chosen))) {
         viewModel.backfill(chosen)
         navigator.replaceTop(LDRoute.Backfill(LDBackfillStage.Running))
     }
+}
+
+/** Without background access the backfill stops when the app leaves the screen, so say so and offer the permission. */
+@Composable
+private fun KeepAppOpen(state: HealthUiState, viewModel: HealthConnectViewModel) {
+    if (!state.backfillNeedsApp) return
+    LDGap(8.dp)
+    // A Health Connect that does not know the permission has nothing to grant.
+    val grant: (@Composable () -> Unit)? = if (state.backgroundReadAvailable) {
+        { LDBannerAction(stringResource(R.string.common_grant), onClick = viewModel::requestAccess) }
+    } else {
+        null
+    }
+    LDBanner(stringResource(R.string.ld_home_background_access_title), message = stringResource(R.string.ld_backfill_keep_open), actions = grant)
 }
 
 // ==================== Running ====================
@@ -228,16 +243,22 @@ private fun BackfillRunPage() {
                 )
                 PulseLine(variant = if (state.backfillWaiting || state.backfillPaused) LDPulseVariant.Flat else LDPulseVariant.Normal)
                 BackfillBar(done, total)
-                LDNote(
-                    records?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ld_backfill_records_leave, it, formatCount(it)) }
-                        ?: stringResource(R.string.ld_backfill_can_leave),
-                    top = 10.dp
-                )
+                val sent = records?.takeIf { it > 0 }
+                if (state.backfillNeedsApp) {
+                    if (sent != null) LDNote(pluralStringResource(R.plurals.ld_backfill_records_sent, sent, formatCount(sent)), top = 10.dp)
+                } else {
+                    LDNote(
+                        sent?.let { pluralStringResource(R.plurals.ld_backfill_records_leave, it, formatCount(it)) }
+                            ?: stringResource(R.string.ld_backfill_can_leave),
+                        top = 10.dp
+                    )
+                }
                 when {
                     state.backfillWaiting -> LDNote(stringResource(R.string.health_backfill_waiting), top = 2.dp)
                     state.backfillPaused -> LDNote(stringResource(R.string.health_backfill_paused, done, total), top = 2.dp)
                     state.backfillRestarted -> LDNote(stringResource(R.string.health_backfill_restarted, done, total), top = 2.dp)
                 }
+                KeepAppOpen(state, viewModel)
                 LDGap(16.dp)
                 LDButton(stringResource(R.string.ld_backfill_stop_discard), kind = LDButtonKind.Danger) {
                     viewModel.cancelBackfill()

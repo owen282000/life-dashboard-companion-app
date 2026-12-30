@@ -38,6 +38,9 @@ data class BackfillRunRow(
         const val DONE = "done"
         const val PAUSED = "paused"
         const val STOPPED = "stopped"
+
+        /** Paused until the app is in front again, see [BackfillRun.NeedsApp]. */
+        const val NEEDS_APP = "needs_app"
         const val FAILED = "failed"
 
         /** The run handed over to the next one, see [BackfillWaits.RUN_TIME]. */

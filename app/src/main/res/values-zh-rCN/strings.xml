@@ -160,6 +160,7 @@
         <item quantity="other">已补全 %1$d 天的历史数据：%2$d 批，%3$d 条记录</item>
     </plurals>
     <string name="health_backfill_log_paused">已在第 %1$d 批（共 %2$d 批）暂停：“健康数据共享”的读取配额已用完，将自动继续</string>
+    <string name="health_backfill_log_needs_app">已在第 %1$d 批（共 %2$d 批）暂停：Health Connect 不允许应用在关闭时读取数据，打开应用后将继续</string>
     <string name="health_backfill_log_restarted">此次补全开始后数据类型发生了变化，因此已从第一批重新开始。</string>
     <string name="health_backfill_log_stopped">已在第 %1$d 批（共 %2$d 批）停止</string>
     <string name="health_backfill_grant_history">授予过往数据访问权限</string>
@@ -790,6 +791,7 @@
         <item quantity="other">已发送 %1$s 条记录。您可以离开此界面。</item>
     </plurals>
     <string name="ld_backfill_can_leave">您可以离开此界面。</string>
+    <string name="ld_backfill_keep_open">请让应用保持在屏幕上。Health Connect 不允许应用在关闭时读取数据，因此您离开应用时历史数据的发送会暂停，返回后会继续。</string>
     <plurals name="ld_backfill_records_sent">
         <item quantity="other">已发送 %1$s 条记录</item>
     </plurals>

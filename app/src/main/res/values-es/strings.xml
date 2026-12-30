@@ -175,6 +175,7 @@
         <item quantity="other">Recuperación de %1$d días completada: %2$d bloques, %3$d registros</item>
     </plurals>
     <string name="health_backfill_log_paused">En pausa en el bloque %1$d de %2$d: se agotó la cuota de lectura de Health Connect; continúa sola</string>
+    <string name="health_backfill_log_needs_app">En pausa en el bloque %1$d de %2$d: Health Connect no deja que la app lea mientras está cerrada; continúa cuando abras la app</string>
     <string name="health_backfill_log_restarted">Los tipos de datos cambiaron desde que empezó esta recuperación, así que volvió a empezar desde el primer bloque.</string>
     <string name="health_backfill_log_stopped">Detenida en el bloque %1$d de %2$d</string>
     <string name="health_backfill_grant_history">Conceder acceso al historial</string>
@@ -849,6 +850,7 @@
         <item quantity="other">%1$s registros enviados. Puedes salir de esta pantalla.</item>
     </plurals>
     <string name="ld_backfill_can_leave">Puedes salir de esta pantalla.</string>
+    <string name="ld_backfill_keep_open">Mantén la app en pantalla. Health Connect no deja que lea mientras está cerrada, así que el envío del historial se pausa cuando sales de la app y continúa cuando vuelves.</string>
     <plurals name="ld_backfill_records_sent">
         <item quantity="one">%1$s registro enviado</item>
         <item quantity="many">%1$s registros enviados</item>

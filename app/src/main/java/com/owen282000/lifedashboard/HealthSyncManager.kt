@@ -608,6 +608,9 @@ class HealthSyncManager(
      * run again without end. When the enabled data types changed since the job started, it
      * starts over at the first window for the new ones and says so through [onRestarted].
      *
+     * Without the permission to read in the background it reads only while the app is in front, and
+     * pauses when the app leaves the screen (#307).
+     *
      * When [timeUp] says so, the run ends after the payload it is at, and the next run goes on
      * from there. [stopCode] is asked for the WorkInfo.STOP_REASON_* when it is cancelled.
      *
@@ -657,6 +660,7 @@ class HealthSyncManager(
             is BackfillRun.Done -> BackfillRunRow.DONE
             is BackfillRun.QuotaUsedUp -> BackfillRunRow.PAUSED
             is BackfillRun.TimeUp -> BackfillRunRow.CONTINUES
+            is BackfillRun.NeedsApp -> BackfillRunRow.NEEDS_APP
             is BackfillRun.Failed -> BackfillRunRow.FAILED
         }
 
@@ -695,6 +699,28 @@ class HealthSyncManager(
             } else {
                 BackfillRun.QuotaUsedUp(progress.job, progress.sent, wait)
             }
+        }
+
+        // Without background access a read says nothing about the history unless the app was in
+        // front all the while. Health Connect refuses it otherwise, which ended the backfill, or on
+        // Android 14 as it came out answers with nothing, which looks like a window without
+        // records, and a receiver would drop the ones it holds there (issue #307). So each read is asked for
+        // with mayRead before it, and used only when stillInFront after it. The permission is
+        // looked up every time, as the user can grant it while this runs.
+        var visit: Long? = null
+        var onlyInFront = false
+        suspend fun mayRead(): Boolean {
+            visit = AppInFront.visit
+            onlyInFront = healthConnectManager.readsOnlyInFront()
+            return !onlyInFront || visit != null
+        }
+        fun stillInFront() = !onlyInFront || AppInFront.visit == visit
+
+        // What was read is read again with the app back in front. Not an idle run: this one waits
+        // for the user, and does not come back by itself to send nothing.
+        fun needsApp(): BackfillRun {
+            save(progress.job)
+            return BackfillRun.NeedsApp(progress.job, progress.sent)
         }
 
         val destinations = preferencesManager.getDestinations(LogType.HEALTH_CONNECT)
@@ -743,7 +769,10 @@ class HealthSyncManager(
                 val zone = java.time.ZoneId.systemDefault()
                 val firstDay = windowStart.atZone(zone).toLocalDate().atStartOfDay()
                 val dayAfterLast = windowEnd.atZone(zone).toLocalDate().plusDays(1).atStartOfDay()
-                healthConnectManager.dailyTotalsUnlessRefused(firstDay, dayAfterLast, enabledTypes) ?: return outOfQuota()
+                if (!mayRead()) return needsApp()
+                val totals = healthConnectManager.dailyTotalsUnlessRefused(firstDay, dayAfterLast, enabledTypes)
+                if (!stillInFront()) return needsApp()
+                totals ?: return outOfQuota()
             } else emptyList()
             // Later chunks read only the types still draining, as a sync's passes do (issue #73);
             // a type that could not be read in any chunk keeps the window from being complete.
@@ -762,6 +791,7 @@ class HealthSyncManager(
             }.filterValues { (from, to) -> from.isBefore(to) }
             val wholeWindows = alignedWindows.mapValues { (type, range) -> WholeWindowRequest(resolutions.getValue(type), keepFrom = range.first) }
             for (pass in firstPass..MAX_PASSES_PER_BACKFILL_WINDOW) {
+                if (!mayRead()) return needsApp()
                 val readResult = healthConnectManager.readHealthData(
                     draining ?: enabledTypes,
                     lastSyncTimestamps = cursor,
@@ -773,6 +803,7 @@ class HealthSyncManager(
                     sendingTypes = enabledTypes,
                     ahead = ahead
                 )
+                if (!stillInFront()) return needsApp()
                 val healthData = readResult.getOrElse {
                     return failed(BackfillFailure.Read(it.message ?: it.javaClass.simpleName))
                 }
@@ -915,6 +946,7 @@ class HealthSyncManager(
             when (status) {
                 BackfillRunRow.DONE -> res.getQuantityString(R.plurals.health_backfill_log_done, job.recordsSent, job.spanDays, job.windowCount, job.recordsSent)
                 BackfillRunRow.PAUSED -> res.getString(R.string.health_backfill_log_paused, at, job.windowCount)
+                BackfillRunRow.NEEDS_APP -> res.getString(R.string.health_backfill_log_needs_app, at, job.windowCount)
                 // Also for a run that handed over: the next one takes this row's place, unless Stop comes first.
                 else -> res.getString(R.string.health_backfill_log_stopped, at, job.windowCount)
             }

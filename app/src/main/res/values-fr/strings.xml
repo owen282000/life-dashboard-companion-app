@@ -175,6 +175,7 @@
         <item quantity="other">Rattrapage de %1$d jours terminé : %2$d blocs, %3$d enregistrements</item>
     </plurals>
     <string name="health_backfill_log_paused">En pause au bloc %1$d sur %2$d : le quota de lecture de Santé Connect est épuisé. Reprise automatique</string>
+    <string name="health_backfill_log_needs_app">En pause au bloc %1$d sur %2$d : Health Connect ne laisse pas l’app lire quand elle est fermée. Reprise dès que vous ouvrez l’app</string>
     <string name="health_backfill_log_restarted">Les types de données ont changé depuis le début de ce rattrapage, il a donc recommencé au premier bloc.</string>
     <string name="health_backfill_log_stopped">Arrêté au bloc %1$d sur %2$d</string>
     <string name="health_backfill_grant_history">Autoriser l’accès à l’historique</string>
@@ -851,6 +852,7 @@
         <item quantity="other">%1$s enregistrements envoyés. Vous pouvez quitter cet écran.</item>
     </plurals>
     <string name="ld_backfill_can_leave">Vous pouvez quitter cet écran.</string>
+    <string name="ld_backfill_keep_open">Gardez l’app à l’écran. Health Connect ne la laisse pas lire quand elle est fermée, donc l’envoi de l’historique se met en pause quand vous quittez l’app et reprend à votre retour.</string>
     <plurals name="ld_backfill_records_sent">
         <item quantity="one">%1$s enregistrement envoyé</item>
         <item quantity="many">%1$s enregistrements envoyés</item>

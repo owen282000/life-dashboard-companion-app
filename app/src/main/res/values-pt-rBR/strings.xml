@@ -175,6 +175,7 @@
         <item quantity="other">Envio do histórico de %1$d dias concluído: %2$d blocos, %3$d registros</item>
     </plurals>
     <string name="health_backfill_log_paused">Pausado no bloco %1$d de %2$d: a cota de leitura do Conexão Saúde acabou; continua sozinho</string>
+    <string name="health_backfill_log_needs_app">Pausado no bloco %1$d de %2$d: o Health Connect não deixa o app ler enquanto ele está fechado; continua quando você abrir o app</string>
     <string name="health_backfill_log_restarted">Os tipos de dados mudaram desde o início deste envio do histórico, então ele recomeçou do primeiro bloco.</string>
     <string name="health_backfill_log_stopped">Parou no bloco %1$d de %2$d</string>
     <string name="health_backfill_grant_history">Permitir acesso ao histórico</string>
@@ -851,6 +852,7 @@
         <item quantity="other">%1$s registros enviados. Você pode sair desta tela.</item>
     </plurals>
     <string name="ld_backfill_can_leave">Você pode sair desta tela.</string>
+    <string name="ld_backfill_keep_open">Mantenha o app na tela. O Health Connect não deixa ele ler enquanto está fechado, então o envio do histórico pausa quando você sai do app e continua quando você volta.</string>
     <plurals name="ld_backfill_records_sent">
         <item quantity="one">%1$s registro enviado</item>
         <item quantity="many">%1$s registros enviados</item>

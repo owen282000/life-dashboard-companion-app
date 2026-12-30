@@ -1085,6 +1085,18 @@ class HealthConnectManager(
     }
 
     /**
+     * [BackgroundAccess.onlyInFront] for the permissions held now. When they cannot be told it
+     * says yes, the answer that never takes an empty read for an empty history.
+     */
+    suspend fun readsOnlyInFront(): Boolean = try {
+        BackgroundAccess.onlyInFront(bounded("the granted permissions") { getGrantedPermissions() })
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        true
+    }
+
+    /**
      * Whether this Health Connect knows the permission to read in the background. An older one
      * does not, and then there is nothing to grant, so the app does not ask for it either.
      */

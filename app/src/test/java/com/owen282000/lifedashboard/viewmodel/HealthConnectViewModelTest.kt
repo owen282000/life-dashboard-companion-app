@@ -280,6 +280,7 @@ class HealthConnectViewModelTest {
         val vm = vm(settings, ops)
         vm.refreshPermissions()
         assertTrue(vm.state.value.backgroundAccessMissing)
+        assertTrue("and a backfill only goes on with the app on screen", vm.state.value.backfillNeedsApp)
 
         val requests = mutableListOf<Set<String>>()
         val job = launch(dispatcher, start = CoroutineStart.UNDISPATCHED) { vm.permissionRequests.collect { requests += it } }
@@ -290,6 +291,7 @@ class HealthConnectViewModelTest {
         ops.granted = ops.granted + HealthConnectManager.BACKGROUND_PERMISSION
         vm.refreshPermissions()
         assertFalse(vm.state.value.backgroundAccessMissing)
+        assertFalse(vm.state.value.backfillNeedsApp)
     }
 
     @Test
@@ -298,6 +300,7 @@ class HealthConnectViewModelTest {
         val older = vm(settings, FakeHealthOps(granted = setOf("android.permission.health.READ_STEPS"), backgroundRead = false))
         older.refreshPermissions()
         assertFalse(older.state.value.backgroundAccessMissing)
+        assertTrue("there it reads in front only just the same", older.state.value.backfillNeedsApp)
 
         val receiveOnly = vm(ops = FakeHealthOps(granted = setOf(WriteBackType.WEIGHT.writePermission)))
         receiveOnly.refreshPermissions()

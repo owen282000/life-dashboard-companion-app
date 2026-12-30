@@ -18,6 +18,7 @@ open class LifeDashboardApplication : Application() {
         // one-time work. See SyncScheduler.
         SyncScheduler.rescheduleAll(this)
         BackfillWork.reviveAtAppStart(this)
+        AppInFront.follow(this) { BackfillWork.goOnInFront(this) }
 
         ExportManager.removeStaleExports(this)
     }
