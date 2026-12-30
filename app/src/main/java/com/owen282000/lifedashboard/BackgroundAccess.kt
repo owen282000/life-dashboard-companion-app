@@ -12,5 +12,11 @@ object BackgroundAccess {
      * that knows the permission. Without any read permission the screen already asks for access.
      */
     fun missing(granted: Set<String>, readsTypes: Boolean, featureAvailable: Boolean): Boolean =
-        featureAvailable && readsTypes && granted.isNotEmpty() && HealthConnectManager.BACKGROUND_PERMISSION !in granted
+        featureAvailable && readsTypes && granted.isNotEmpty() && onlyInFront(granted)
+
+    /**
+     * True when Health Connect reads for the app only while it is in front. Also on one that does
+     * not know the permission: background reads were never open to an app without it (Android 14).
+     */
+    fun onlyInFront(granted: Set<String>): Boolean = HealthConnectManager.BACKGROUND_PERMISSION !in granted
 }

@@ -261,7 +261,7 @@ To sync without opening the app, add the **Sync Life Dashboard** tile to Quick S
 
 Health Connect needs history access before it hands out anything from more than 30 days before you first gave this app access. On a recent install, a longer backfill without it comes back short. The page shows **Grant history access** when it's missing; tap it before you pick anything longer than 30 days. Until you do, the page can't see how far your data goes back, so it lists every length.
 
-A backfill goes to webhooks, and the Home Assistant integration counts as one. MQTT only carries the latest value, so it can't fill in the past. The backfill runs in the background, so you can leave the app, with a progress line and **Stop** on the **Health** tab, and if Android interrupts it, it picks up where it left off. A year or more can take a while and can use mobile data: five years is about 600 chunks. [features.md](features.md#backfill) has the details.
+A backfill goes to webhooks, and the Home Assistant integration counts as one. MQTT only carries the latest value, so it can't fill in the past. The backfill runs in the background, so you can leave the app, with a progress line and **Stop** on the **Health** tab, and if Android interrupts it, it picks up where it left off. Without [reading in the background](#health-connect) it only runs while the app is on your screen: it pauses when you leave and continues when you open the app again. The page says so then, with **Grant** to allow it. A year or more can take a while and can use mobile data: five years is about 600 chunks. [features.md](features.md#backfill) has the details.
 
 ## Receiving measurements from Home Assistant
 

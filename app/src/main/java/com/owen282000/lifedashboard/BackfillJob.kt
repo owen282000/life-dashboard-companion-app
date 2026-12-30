@@ -319,6 +319,12 @@ sealed interface BackfillRun {
     /** The run had its time, see [BackfillWaits.RUN_TIME]; the job stays and continues in the next run. */
     data class TimeUp(override val job: BackfillJob, override val sent: Int) : BackfillRun
 
+    /**
+     * The app left the screen, and without the permission to read in the background Health Connect
+     * does not read for it until it is back (#307); the job stays and continues then.
+     */
+    data class NeedsApp(override val job: BackfillJob, override val sent: Int) : BackfillRun
+
     /** A delivery, a read or the setup failed; the job stays, and starting it again continues it. */
     data class Failed(override val job: BackfillJob, override val sent: Int, val failure: BackfillFailure) : BackfillRun
 }
@@ -340,7 +346,8 @@ sealed interface BackfillStatus {
 
     /**
      * Queued or running at window [done] of [total]. [waiting]: it waits for a sync that holds
-     * the lock. [paused]: Android or the quota stopped it, and it goes on by itself later.
+     * the lock. [paused]: Android or the quota stopped it, or it waits for the app to be
+     * opened, and it goes on by itself later.
      * [restarted]: the enabled data types changed since it started, so it began again at the
      * first window.
      */

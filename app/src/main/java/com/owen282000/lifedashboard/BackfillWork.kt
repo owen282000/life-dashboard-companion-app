@@ -105,8 +105,8 @@ object BackfillJobStore {
  * after a wait is ordinary work. Not a long-running foreground service: that needs a
  * foreground service type with its own permission and Play declaration, and a stop costs one
  * payload at most now. Reading Health Connect while the app is not in front needs the background
- * permission that Grant asks for, as every scheduled sync does; without it Health Connect can
- * refuse the read, or return nothing without an error.
+ * permission that Grant asks for, as every scheduled sync does. Without it the job only runs while
+ * the app is on screen, and waits in between for [goOnInFront] (#307).
  */
 object BackfillWork {
 
@@ -125,6 +125,9 @@ object BackfillWork {
 
     /** On a run that follows another, as opposed to one the user just started. */
     private const val TAG_CONTINUES = "lifedashboard.backfill.continues"
+
+    /** On a run that waits for the app to come to the front, see [goOnInFront]. */
+    private const val TAG_NEEDS_APP = "lifedashboard.backfill.needs_app"
 
     /** WorkManager's own backoff, for a run whose process died before it could ask for the next one. */
     private const val BACKOFF_MINUTES = 1L
@@ -168,7 +171,7 @@ object BackfillWork {
         BackfillStart.STARTED
     }
 
-    private fun request(wait: Duration, continues: Boolean = false): OneTimeWorkRequest =
+    private fun request(wait: Duration, continues: Boolean = false, needsApp: Boolean = false): OneTimeWorkRequest =
         OneTimeWorkRequestBuilder<BackfillWorker>()
             // Without a network every delivery fails; waiting for one is what the user wants.
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -176,6 +179,7 @@ object BackfillWork {
             .apply {
                 if (wait.isZero) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) else setInitialDelay(wait)
                 if (continues) addTag(TAG_CONTINUES)
+                if (needsApp) addTag(TAG_NEEDS_APP)
             }
             .addTag(TAG_ONE_RUN)
             .build()
@@ -184,12 +188,39 @@ object BackfillWork {
      * Puts the next run of the job [jobId] in the place of the work [workId], after [wait]. Does
      * nothing when the job was stopped or another one started since, or when [workId] was replaced
      * already: a run that is still winding down must not push aside the one that follows it.
+     *
+     * With [needsApp] it waits for the app to be in front, and not at all when it is there again by
+     * now. That is looked up under the lock [goOnInFront] takes too, so an app that comes to the
+     * front meanwhile is seen here or finds the request there.
      */
-    internal fun continueAs(context: Context, workId: UUID, jobId: String, wait: Duration) = synchronized(lock) {
+    internal fun continueAs(context: Context, workId: UUID, jobId: String, wait: Duration, needsApp: Boolean = false) = synchronized(lock) {
         if (BackfillJobStore.load(context)?.id != jobId) return@synchronized
         val workManager = WorkManager.getInstance(context)
         if (workManager.getWorkInfosForUniqueWork(WORK_NAME).get().none { it.id == workId && !it.state.isFinished }) return@synchronized
-        workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request(wait, continues = true))
+        val inFront = needsApp && AppInFront.visit != null
+        val next = request(if (inFront) Duration.ZERO else wait, continues = true, needsApp = needsApp && !inFront)
+        workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, next)
+    }
+
+    /** Called each time the app comes to the front: a job that waited for that goes on at once. */
+    fun goOnInFront(context: Context) = inBackground("backfill-in-front") { goOnWaitingForApp(context.applicationContext) }
+
+    internal fun goOnWaitingForApp(context: Context) = synchronized(lock) {
+        val job = BackfillJobStore.load(context) ?: return@synchronized
+        val waiting = WorkManager.getInstance(context).getWorkInfosForUniqueWork(WORK_NAME).get()
+            .firstOrNull { it.state == WorkInfo.State.ENQUEUED && TAG_NEEDS_APP in it.tags } ?: return@synchronized
+        continueAs(context, waiting.id, job.id, Duration.ZERO)
+    }
+
+    /** Looks at the stored job and its work off the main thread; a failure there must not take the app down. */
+    private fun inBackground(name: String, look: () -> Unit) {
+        thread(name = name) {
+            try {
+                look()
+            } catch (e: Exception) {
+                Log.w("BackfillWork", "$name failed", e)
+            }
+        }
     }
 
     /**
@@ -198,16 +229,7 @@ object BackfillWork {
      * A request of this version only gets there when the process died, and is left alone: should the
      * backfill itself crash the app, a new one at every start would run it again without end.
      */
-    fun reviveAtAppStart(context: Context) {
-        val appContext = context.applicationContext
-        thread(name = "backfill-revive") {
-            try {
-                revive(appContext)
-            } catch (e: Exception) {
-                Log.w("BackfillWork", "Could not look for a backfill of an earlier version", e)
-            }
-        }
-    }
+    fun reviveAtAppStart(context: Context) = inBackground("backfill-revive") { revive(context.applicationContext) }
 
     internal fun revive(context: Context) {
         val job = BackfillJobStore.load(context) ?: return
@@ -334,8 +356,8 @@ object BackfillTexts {
  * Runs the stored [BackfillJob] from where it stands, under the sync lock like every sync. Each
  * payload that went through is saved before the next is read, so whatever stops this worker
  * (Android, the quota, a failed delivery, the process dying) costs at most the payload in
- * flight. A run that had its time, that Android stopped (a cancellation, rethrown) or that the
- * quota stopped asks for the next one, see [BackfillWork]; a failure ends the work and keeps the
+ * flight. A run that had its time, that Android stopped (a cancellation, rethrown), that the quota
+ * stopped or that the app left alone asks for the next one, see [BackfillWork]; a failure ends the work and keeps the
  * job. Runs that deliver nothing are counted, and the job gives up after
  * [BackfillJob.MAX_IDLE_RUNS].
  */
@@ -387,13 +409,14 @@ class BackfillWorker @JvmOverloads constructor(
             is BackfillRun.Done -> Result.success(workDataOf(BackfillWork.KEY_RECORDS to run.job.recordsSent))
             is BackfillRun.TimeUp -> goOn(job, Duration.ZERO)
             is BackfillRun.QuotaUsedUp -> goOn(job, run.wait)
+            is BackfillRun.NeedsApp -> goOn(job, BackfillWaits.APP_WAIT, needsApp = true)
             is BackfillRun.Failed -> Result.failure(BackfillWork.failureData(run.failure, run.job.nextWindow, run.job.windowCount))
         }
     }
 
     /** Asks for the next run of [job] after [wait]. The retry only counts when that did not come through. */
-    private fun goOn(job: BackfillJob, wait: Duration): Result {
-        BackfillWork.continueAs(applicationContext, id, job.id, wait)
+    private fun goOn(job: BackfillJob, wait: Duration, needsApp: Boolean = false): Result {
+        BackfillWork.continueAs(applicationContext, id, job.id, wait, needsApp)
         return Result.retry()
     }
 

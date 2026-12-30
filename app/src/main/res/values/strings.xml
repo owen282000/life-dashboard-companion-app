@@ -169,6 +169,7 @@
         <item quantity="other">Backfill of %1$d days complete: %2$d chunks, %3$d records</item>
     </plurals>
     <string name="health_backfill_log_paused">Paused at chunk %1$d of %2$d: Health Connect\'s read quota is used up; continues by itself</string>
+    <string name="health_backfill_log_needs_app">Paused at chunk %1$d of %2$d: Health Connect doesn\'t let the app read while it\'s closed; continues when you open the app</string>
     <string name="health_backfill_log_restarted">The data types changed since this backfill started, so it started over at the first chunk.</string>
     <string name="health_backfill_log_stopped">Stopped at chunk %1$d of %2$d</string>
     <string name="health_backfill_grant_history">Grant history access</string>
@@ -828,6 +829,7 @@
         <item quantity="other">%1$s records sent. You can leave this screen.</item>
     </plurals>
     <string name="ld_backfill_can_leave">You can leave this screen.</string>
+    <string name="ld_backfill_keep_open">Keep the app on your screen. Health Connect doesn\'t let it read while it\'s closed, so the backfill pauses when you leave the app and continues when you\'re back.</string>
     <plurals name="ld_backfill_records_sent">
         <item quantity="one">%1$s record sent</item>
         <item quantity="other">%1$s records sent</item>

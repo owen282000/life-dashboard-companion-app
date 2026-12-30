@@ -81,7 +81,7 @@ data class HealthUiState(
     val backfillProgress: Pair<Int, Int>? = null,
     /** The backfill waits for a sync that is running; it starts by itself once that ends. */
     val backfillWaiting: Boolean = false,
-    /** Android or the read quota stopped the backfill; WorkManager runs it again by itself. */
+    /** Android, the read quota or the app leaving the screen stopped the backfill; it goes on by itself. */
     val backfillPaused: Boolean = false,
     /** The enabled data types changed since the backfill started, so it began again at the first window. */
     val backfillRestarted: Boolean = false,
@@ -131,6 +131,9 @@ data class HealthUiState(
     /** Scheduled syncs read nothing: the warning on the home screen, see [BackgroundAccess]. */
     val backgroundAccessMissing: Boolean get() =
         BackgroundAccess.missing(grantedPermissions, saved.enabledTypes.isNotEmpty(), backgroundReadAvailable)
+
+    /** A backfill only goes on while the app is on screen (#307); false until the permissions are known. */
+    val backfillNeedsApp: Boolean get() = grantedPermissions.isNotEmpty() && BackgroundAccess.onlyInFront(grantedPermissions)
 
     /** Sync Now says Syncing for either kind: one started now would only wait for the other. */
     val isSyncBusy: Boolean get() = isSyncing || workerSyncing

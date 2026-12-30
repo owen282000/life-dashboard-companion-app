@@ -199,6 +199,7 @@
         <item quantity="other">اكتمل الاستكمال (الأيام: %1$d، الدفعات: %2$d): تم إرسال %3$d إدخال</item>
     </plurals>
     <string name="health_backfill_log_paused">متوقف مؤقتًا عند الدفعة %1$d من أصل %2$d: استُنفدت حصة القراءة في Health Connect؛ سيتابع تلقائيًا</string>
+    <string name="health_backfill_log_needs_app">متوقف مؤقتًا عند الدفعة %1$d من أصل %2$d: لا يسمح Health Connect للتطبيق بالقراءة وهو مغلق؛ سيتابع عندما تفتح التطبيق</string>
     <string name="health_backfill_log_restarted">تغيّرت أنواع البيانات منذ بدء عملية الاستكمال هذه، لذا بدأت من جديد من الدفعة الأولى.</string>
     <string name="health_backfill_log_stopped">توقف عند الدفعة %1$d من أصل %2$d</string>
     <string name="health_backfill_grant_history">منح الوصول إلى السجل السابق</string>
@@ -939,6 +940,7 @@
         <item quantity="other">تم إرسال %1$s إدخال. يمكنك مغادرة هذه الشاشة.</item>
     </plurals>
     <string name="ld_backfill_can_leave">يمكنك مغادرة هذه الشاشة.</string>
+    <string name="ld_backfill_keep_open">أبقِ التطبيق على الشاشة. لا يسمح Health Connect للتطبيق بالقراءة وهو مغلق، لذلك يتوقف إرسال السجل مؤقتًا عندما تغادر التطبيق ويتابع عند عودتك.</string>
     <plurals name="ld_backfill_records_sent">
         <item quantity="zero">تم إرسال %1$s إدخال</item>
         <item quantity="one">تم إرسال إدخال واحد</item>

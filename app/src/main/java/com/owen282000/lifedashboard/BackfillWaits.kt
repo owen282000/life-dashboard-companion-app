@@ -54,6 +54,13 @@ object BackfillWaits {
         if (calls == null || calls >= CALLS_WITHIN_DAILY_QUOTA) QUOTA_WAIT else DAILY_QUOTA_WAIT
 
     /**
+     * How long a job waits for the app to be opened, when it can only read then (#307). Opening the
+     * app ends the wait at once. This is for the permission being granted outside the app, so it
+     * need not come round often: each time it finds nothing changed, a run has started for nothing.
+     */
+    val APP_WAIT: Duration = Duration.ofDays(1)
+
+    /**
      * The wait after Android stopped a run: none when it [delivered] a payload, otherwise a minute
      * that doubles with [idleRuns], the runs in a row that did not, this one included.
      */

@@ -9,6 +9,7 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.response.ReadRecordsResponse
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.owen282000.lifedashboard.AppInFront
 import com.owen282000.lifedashboard.BackfillFailure
 import com.owen282000.lifedashboard.BackfillJob
 import com.owen282000.lifedashboard.BackfillJobStore
@@ -343,16 +344,15 @@ class BackfillReadsTest {
     }
 
     /**
-     * Without background access, the app out of front during the first window. The suite counts as
-     * in front, so the client answers the way Health Connect can then: nothing, and no error.
-     * That says nothing about the windows after the user came back.
+     * Without background access, the app out of front at first. The suite counts as in front, so
+     * the client answers the way Health Connect can then: nothing, and no error. That says nothing
+     * about any window, so none goes out until the user is back, and then all of them do (#307).
      */
     @Test
     fun whatHealthConnectHidesFromTheBackgroundIsNotTakenForEmpty() = runBlocking {
         TestSetup.health(receiver, setOf(HealthDataType.STEPS, HealthDataType.HEART_RATE))
         val steps = fixture.insert(*Array(12) { d -> fixture.steps(100L + d, before(24L * d + 5), before(24L * d + 4)) })
         val real = HealthConnectClient.getOrCreate(context)
-        var inFront = false
         val client = object : CountingHealthConnectClient(real) {
             override val permissionController = object : PermissionController by real.permissionController {
                 override suspend fun getGrantedPermissions(): Set<String> =
@@ -361,16 +361,23 @@ class BackfillReadsTest {
 
             override suspend fun <T : Record> readRecords(request: ReadRecordsRequest<T>): ReadRecordsResponse<T> =
                 super.readRecords(
-                    if (inFront) request
+                    if (AppInFront.visit != null) request
                     else ReadRecordsRequest(request.recordType, TimeRangeFilter.between(Instant.EPOCH, Instant.EPOCH.plusSeconds(1)))
                 )
         }
         BackfillJobStore.startOrContinue(context, days = 12, now = end.toEpochMilli())
-        val run = TestSetup.backfill(days = 12, manager = manager(client)) { done, _ -> if (done == 1) inFront = true }
+        val away = TestSetup.backfill(days = 12, manager = manager(client))
+        assertTrue("$away", away is BackfillRun.NeedsApp)
+        assertEquals("nothing went out", 0, receiver.exchanges.size)
 
-        assertTrue("$run", run is BackfillRun.Done)
-        // Three days per window, oldest first, so the first window held the last three of the array.
-        Conservation.assertExactlyOnce(steps.take(9).toSet(), posts())
+        AppInFront.entered(this@BackfillReadsTest)
+        try {
+            val run = TestSetup.backfill(days = 12, manager = manager(client))
+            assertTrue("$run", run is BackfillRun.Done)
+        } finally {
+            AppInFront.left(this@BackfillReadsTest)
+        }
+        Conservation.assertExactlyOnce(steps.toSet(), posts())
     }
 
     /**

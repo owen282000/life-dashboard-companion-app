@@ -167,6 +167,7 @@
         <item quantity="other">Aanvullen van %1$d dagen klaar: %2$d blokken, %3$d records</item>
     </plurals>
     <string name="health_backfill_log_paused">Gepauzeerd bij blok %1$d van %2$d: het leesquotum van Health Connect is op; gaat vanzelf verder</string>
+    <string name="health_backfill_log_needs_app">Gepauzeerd bij blok %1$d van %2$d: Health Connect laat de app niet lezen als die dicht is; gaat verder zodra je de app opent</string>
     <string name="health_backfill_log_restarted">De datatypes zijn veranderd sinds dit aanvullen begon, dus het begon opnieuw bij het eerste blok.</string>
     <string name="health_backfill_log_stopped">Gestopt bij blok %1$d van %2$d</string>
     <string name="health_backfill_grant_history">Toegang tot geschiedenis geven</string>
@@ -818,6 +819,7 @@
         <item quantity="other">%1$s records verstuurd. Je kunt dit scherm verlaten.</item>
     </plurals>
     <string name="ld_backfill_can_leave">Je kunt dit scherm verlaten.</string>
+    <string name="ld_backfill_keep_open">Houd de app op je scherm. Health Connect laat de app niet lezen als die dicht is, dus het aanvullen pauzeert als je de app verlaat en gaat verder als je terug bent.</string>
     <plurals name="ld_backfill_records_sent">
         <item quantity="one">%1$s record verstuurd</item>
         <item quantity="other">%1$s records verstuurd</item>
