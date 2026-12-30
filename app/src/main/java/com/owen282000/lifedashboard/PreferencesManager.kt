@@ -258,6 +258,9 @@ class PreferencesManager(context: Context) {
      */
     fun getDestinations(source: LogType): List<Destination> = destinations.read(source)
 
+    /** The destinations the integration has answered at. */
+    val integrationMemory: IntegrationMemory get() = destinations
+
     /** Whether [setDestinations] would store [list] now, see [DestinationStore.canWrite]. */
     fun canSetDestinations(source: LogType, list: List<Destination>): Boolean = destinations.canWrite(source, list)
 

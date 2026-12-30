@@ -63,6 +63,13 @@ object WebhookSupport {
     }
 
     /**
+     * Why an empty 2xx from an address the integration answered at before is no delivery (see
+     * [IntegrationMemory]). The iOS app says the same.
+     */
+    const val INTEGRATION_SILENT_MESSAGE =
+        "Home Assistant answered, but the Life Dashboard integration did not. Home Assistant may still be starting, or the integration is off or removed. If something else uses this address now, remove the destination and add it again."
+
+    /**
      * Whether a status says the receiver refuses this payload itself rather than every
      * payload: 400, 413 and 422. The outbox drain skips such a payload instead of stopping
      * behind it, so it cannot hold back what was queued after it (F6 of P2-4); it stays queued

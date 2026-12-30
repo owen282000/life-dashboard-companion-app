@@ -21,8 +21,8 @@ import kotlin.math.pow
 data class SourcePost(val url: String, val payload: String)
 
 /**
- * What the source URL answered. Read for that URL only, and only up to the protocol's size
- * cap: [oversized] says the body was cut off there, in which case [body] is empty.
+ * What a destination answered. Read up to the protocol's size cap: [oversized] says the body
+ * was cut off there, in which case [body] is empty.
  */
 class SourceResponse(
     val body: ByteArray,
@@ -73,8 +73,8 @@ class WebhookManager(
     private val recordCount: Int? = null,
     private val logType: LogType = LogType.HEALTH_CONNECT,
     /**
-     * The one URL that gets the `writeback` block and whose response is read. Every other URL
-     * gets the plain payload and its response body is never looked at, however it is signed.
+     * The one URL that gets the `writeback` block and whose response is handed back. Every
+     * other URL gets the plain payload, and nothing its response offers is ever used.
      */
     private val source: SourcePost? = null,
     /**
@@ -104,7 +104,9 @@ class WebhookManager(
      * the delivery to that destination with it. Without a secret there is nothing to check an
      * answer with, so it is not read.
      */
-    private val answerCheck: ((Destination, SourceResponse) -> String?)? = null
+    private val answerCheck: ((Destination, SourceResponse) -> String?)? = null,
+    /** Where the integration has answered before, when set; otherwise read from the settings. For tests. */
+    private val integrationMemoryOverride: IntegrationMemory? = null
 ) {
 
     /** The client and the client certificate's key managers, built once per post. */
@@ -137,6 +139,10 @@ class WebhookManager(
     private fun clientFor(clients: Clients, url: String): OkHttpClient {
         val trust = WebhookTrust.hostKey(url)?.let { serverTrust[it] }?.takeUnless { it.isDefault } ?: return clients.base
         return WebhookTrust.apply(clients.base.newBuilder(), trust, clients.keyManagers, trustManagerFor(trust)).build()
+    }
+
+    private val integrationMemory: IntegrationMemory? by lazy {
+        integrationMemoryOverride ?: context?.appPreferences()?.integrationMemory
     }
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
@@ -252,7 +258,9 @@ class WebhookManager(
             var lastException: Exception? = null
             var statusCode: Int? = null
             var errorMessage: String? = null
+            val knownIntegration = integrationMemory?.knows(destination) == true
             for (attempt in 1..MAX_RETRIES) {
+                var integrationSilent = false
                 try {
                     var target = url
                     var redirects = 0
@@ -270,15 +278,24 @@ class WebhookManager(
                                 target, response.code, response.header("Location"), appsScriptRule
                             )
                             if (appsScriptAnswer != null) return@use null
+                            // The integration answers everything it takes, so this 2xx is
+                            // Home Assistant's own, for a webhook it does not know (yet).
+                            if (response.isSuccessful && knownIntegration && hasNoBody(response)) {
+                                integrationSilent = true
+                                errorMessage = WebhookSupport.INTEGRATION_SILENT_MESSAGE
+                                lastException = IOException(errorMessage)
+                                return@use null
+                            }
                             if (response.isSuccessful) {
-                                // Only the source URL's body is read, and only up to the cap; a
-                                // body that is cut off is handed over as oversized rather than as
-                                // a truncated document that would fail its signature anyway.
+                                // Read only up to the cap; a body that is cut off is handed over
+                                // as oversized rather than as a truncated document that would
+                                // fail its signature anyway.
                                 val sourceResponse = if (readResponse) readSourceResponse(response, requestSignature) else null
                                 sourceResponse?.let { answerCheck?.invoke(destination, it) }?.let { problem ->
                                     logWebhookCall(url, timestamp, statusCode, false, problem, jsonPayload)
                                     return Result.failure(AnswerRefusedException(problem))
                                 }
+                                if (!knownIntegration) rememberIntegration(destination, response, sourceResponse, requestSignature)
                                 val note = listOfNotNull(
                                     if (attempt > 1) "Recovered on attempt $attempt of $MAX_RETRIES" else null,
                                     if (target != url) WebhookSupport.redirectNote(target) else null
@@ -309,7 +326,7 @@ class WebhookManager(
                     }
                     // Client errors (401, 404, ...) will not change on retry; fail fast so the
                     // sync is not delayed by pointless backoff.
-                    if (!WebhookSupport.isRetryable(statusCode)) {
+                    if (!integrationSilent && !WebhookSupport.isRetryable(statusCode)) {
                         logWebhookCall(
                             url, timestamp, statusCode, false,
                             "$errorMessage (permanent error, not retried)", jsonPayload
@@ -357,6 +374,41 @@ class WebhookManager(
         }
     } catch (e: IOException) {
         e.message ?: e.javaClass.simpleName
+    }
+
+    /** Whether [response] came without a body. One that breaks off while reading had one, or was meant to. */
+    private fun hasNoBody(response: okhttp3.Response): Boolean = try {
+        response.body.contentLength() == 0L || response.body.source().exhausted()
+    } catch (e: IOException) {
+        false
+    }
+
+    /**
+     * Remembers [destination] when this answer to a delivery proves that the integration took it
+     * ([WriteBackPayload.isFromIntegration]). [read] is the answer when it was read already, as
+     * for a ping and for Receive, which ask for the signature inside the body. Any other request
+     * does not, so only an answer with the signature in its header is read here; the body of a
+     * receiver that signs nothing stays unread. The payload has arrived by now, so nothing in
+     * here can fail the delivery.
+     */
+    private fun rememberIntegration(
+        destination: Destination,
+        response: okhttp3.Response,
+        read: SourceResponse?,
+        requestSignature: String?
+    ) {
+        val memory = integrationMemory ?: return
+        val secret = destination.secret?.takeIf { it.isNotBlank() } ?: return
+        if (requestSignature == null) return
+        try {
+            val answer = read
+                ?: if (response.header(WebhookSupport.SIGNATURE_HEADER) != null) readSourceResponse(response, requestSignature) else return
+            if (WriteBackPayload.isFromIntegration(answer.body, answer.signature, secret, requestSignature)) {
+                memory.remember(destination)
+            }
+        } catch (e: Exception) {
+            // Not learned now; the next answer is another chance.
+        }
     }
 
     private fun readSourceResponse(response: okhttp3.Response, requestSignature: String?): SourceResponse {
