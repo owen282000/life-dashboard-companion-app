@@ -1,0 +1,5 @@
+Fixed
+- A sync that went out while Home Assistant was starting could be lost. The app now keeps it and tries again.
+- Without background access, a backfill now pauses when you leave the app and continues when you open it. Before, it could stop with an error or leave gaps.
+- With a Home Assistant Cloud webhook and Receive off, tap Send test once after this update.
+Full release notes: https://github.com/owen282000/life-dashboard-companion-app/releases/tag/1.36.3
