@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.36.3] - 2026-12-30
+
 ### Fixed
 
 - A backfill without background access went wrong once the app left the screen. Found while testing [#303](https://github.com/owen282000/life-dashboard-companion-app/issues/303), see [#307](https://github.com/owen282000/life-dashboard-companion-app/issues/307). On most phones it stopped with an error. On Android 14 with a Health Connect that was never updated, it went on and sent empty chunks marked as complete, and a receiver that follows `window_complete` could remove the records it already had for those days. A backfill now sends only what it read while the app was on your screen. When you leave the app it pauses, and it continues when you open it again. The backfill page says so, with **Grant** to allow reading in the background, and **Logs** says why it paused. With background access nothing changes. If a backfill left gaps on your server, run it once more to send what was missing.
