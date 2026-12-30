@@ -228,4 +228,67 @@ class DestinationStoreTest {
         assertFalse(encryptedFile.contains(DestinationStore.secretKey("a")))
         assertEquals(listOf(paired), store().read(LogType.HEALTH_CONNECT).map { it.url })
     }
+
+    @Test
+    fun whereTheIntegrationAnsweredIsKeptUntilThatDestinationChanges() {
+        updatedFrom127()
+        val before = store()
+        val (stack, homeAssistant) = before.read(LogType.HEALTH_CONNECT)
+        before.remember(homeAssistant)
+        assertTrue("known before the list is stored", store().knows(homeAssistant))
+        assertFalse(store().knows(stack))
+
+        // The first change after the update stores the list; the other destination stays known.
+        assertTrue(store().write(LogType.HEALTH_CONNECT, listOf(stack.copy(url = "$typed/v2"), homeAssistant)))
+        assertTrue(store().knows(homeAssistant))
+
+        for (changed in listOf(
+            homeAssistant.copy(url = "$paired-new"),
+            homeAssistant.copy(secret = "another"),
+            homeAssistant.copy(headers = headers)
+        )) {
+            assertTrue(store().write(LogType.HEALTH_CONNECT, listOf(homeAssistant)))
+            store().remember(homeAssistant)
+            assertTrue(store().knows(homeAssistant))
+            assertTrue(store().write(LogType.HEALTH_CONNECT, listOf(changed)))
+            assertFalse("$changed", store().knows(changed))
+        }
+    }
+
+    @Test
+    fun aDestinationAddedAgainStartsUnknown() {
+        val homeAssistant = Destination("ha", paired, secret = "s")
+        assertTrue(store().write(LogType.HEALTH_CONNECT, listOf(homeAssistant)))
+        store().remember(homeAssistant)
+        assertTrue(store().write(LogType.HEALTH_CONNECT, emptyList()))
+        assertTrue(store().write(LogType.HEALTH_CONNECT, listOf(homeAssistant)))
+        assertFalse(store().knows(homeAssistant))
+    }
+
+    /** One receiver on both tabs: the ping after a pairing goes out for one of them only. */
+    @Test
+    fun oneAnswerCountsForTheSameReceiverInBothSections() {
+        val health = Destination("health", paired, secret = "s")
+        val screenTime = Destination("screen", paired, secret = "s")
+        val otherSecret = Destination("other", paired, secret = "t")
+        assertTrue(store().write(LogType.HEALTH_CONNECT, listOf(health)))
+        assertTrue(store().write(LogType.SCREEN_TIME, listOf(screenTime, otherSecret)))
+
+        store().remember(health)
+
+        assertTrue(store().knows(screenTime))
+        assertFalse(store().knows(otherSecret))
+        assertTrue(store().write(LogType.SCREEN_TIME, emptyList()))
+        assertTrue("the other section keeps its own", store().knows(health))
+    }
+
+    @Test
+    fun anAnswerToADestinationThatWasEditedMeanwhileIsNotRemembered() {
+        val posted = Destination("ha", paired, secret = "old")
+        assertTrue(store().write(LogType.HEALTH_CONNECT, listOf(posted.copy(secret = "new"))))
+
+        store().remember(posted)
+
+        assertFalse(store().knows(posted))
+    }
 }

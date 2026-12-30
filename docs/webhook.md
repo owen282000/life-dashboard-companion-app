@@ -179,7 +179,7 @@ In Node-RED, the **http in** node parses JSON before your flow sees it. Check **
 
 ### Responses, retries and timeouts
 
-Any 2xx status means delivered. The response body is ignored, except at the one URL that [Receive](#inbound-what-the-integration-may-send-back) talks to.
+Any 2xx status means delivered, with [one exception for Home Assistant](#an-empty-answer-from-home-assistant). The response body of a sync is ignored, with two exceptions: a body signed in `X-Signature` can tell the app that the Life Dashboard integration took the payload, and [Receive](#inbound-what-the-integration-may-send-back) reads its measurements from the integration's.
 
 | Status | Retried within the sync | Afterward |
 |---|---|---|
@@ -192,6 +192,12 @@ Any 2xx status means delivered. The response body is ignored, except at the one 
 `Retry-After` is not read. The app waits at most 10 seconds to connect, 10 seconds without progress while sending, and 10 seconds without a byte of the response. A receiver that takes longer gets the same payload again on the next attempt, and once more from the outbox if all three time out, so respond within a few seconds and do the work afterward. A receiver that deduplicates on `uuid` and `sequence` takes such a repeat without harm.
 
 With several URLs, a payload counts as delivered when at least one URL took it. The app does not queue it again for the others. The sync line then reads "Delivered to 1 of 2 destinations" and the **Logs** tab shows the result per URL. The outbox, redirects and the drain order are described in [Outbox and sequence](#outbox-and-sequence).
+
+<a id="an-empty-answer-from-home-assistant"></a>
+
+**An empty answer from Home Assistant.** Home Assistant answers a webhook it does not know with an empty `200`, for example in the first moments after a restart, before it has loaded the Life Dashboard integration. The integration itself answers every payload it takes with a [signed JSON body](#the-answer). So once the app has seen a valid one from an address, an empty 2xx from that address means "not received": it is retried and kept in the outbox like a `503`, and the log says that Home Assistant answered but the integration did not. The same happens when the integration's entry is disabled or removed, until you remove the address from the app. A valid answer is signed with the address's secret, names the request it answers, and has a number in `life_dashboard.writeback`, which only the integration sends.
+
+An address that never gave such an answer is not affected: an empty 2xx from any other receiver, the Life Dashboard Stack included, is a delivery. The app learns it from the first sync the integration takes. Through Home Assistant Cloud, which drops the header the signature is in, it learns it from a [test ping](#test-ping), such as the one after a pairing, or from Receive. Changing the address, its secret or its headers, or removing it and adding it again, makes the app forget it; a settings export does not contain it.
 
 ### Payload size
 
@@ -916,7 +922,7 @@ See [DATA_SOURCES.md](DATA_SOURCES.md) for what individual source apps do and do
 
 ### Inbound: what the integration may send back
 
-The app can also take measurements the other way: readings from a scale or a blood pressure monitor in Home Assistant go into Health Connect, and from there to Samsung Health or Google Health. This is **Receive** on the **Health** tab, and it needs the [Life Dashboard integration](https://github.com/owen282000/life-dashboard-ha) 0.7.0 or later. There is no second channel: the measurements ride back in the integration's response to the POST the app already makes. A receiver that is not the integration is not affected in any way; its response is never read.
+The app can also take measurements the other way: readings from a scale or a blood pressure monitor in Home Assistant go into Health Connect, and from there to Samsung Health or Google Health. This is **Receive** on the **Health** tab, and it needs the [Life Dashboard integration](https://github.com/owen282000/life-dashboard-ha) 0.7.0 or later. There is no second channel: the measurements ride back in the integration's response to the POST the app already makes. A receiver that is not the integration is not affected in any way; nothing in its response is used.
 
 #### What the app adds to its request
 
@@ -980,7 +986,7 @@ Some routes do not pass the header on. Home Assistant Cloud hands the phone the 
 
 Every answer of an integration that can do this names `"signed_body": 1` in `life_dashboard`. An answer with the protocol block, without that field and without a signature that arrived is an integration before 1.3.0 behind such a route: nothing in it is read, the **Receive** page asks to update the integration to 1.3.0, and it is not counted as a failed round. On a route that keeps the header, an integration before 1.3.0 works as it always did.
 
-A rejected response is one row in the **Logs** tab. A response without the protocol block at all, which is what an integration older than 0.7.0 sends, makes the **Receive** page ask to update the Life Dashboard integration, or to check that this webhook is the integration's; an app with Receive off never reads the body.
+A rejected response is one row in the **Logs** tab. A response without the protocol block at all, which is what an integration older than 0.7.0 sends, makes the **Receive** page ask to update the Life Dashboard integration, or to check that this webhook is the integration's; an app with Receive off takes no measurements from the body.
 
 ```json
 {

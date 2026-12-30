@@ -6,6 +6,18 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
+ * The destinations the Life Dashboard integration has answered at, with a signed answer to a
+ * delivery ([WriteBackPayload.isFromIntegration]). Home Assistant answers a webhook it does not
+ * know, as while it starts, with an empty 200. The integration answers everything it takes, so
+ * at such a destination an empty 2xx means that the payload did not arrive.
+ */
+interface IntegrationMemory {
+    fun knows(destination: Destination): Boolean
+
+    fun remember(destination: Destination)
+}
+
+/**
  * Where the destinations of the two webhook sections live (P2-13). The list (id, address,
  * format) is a plain setting; each destination's secret and headers are in the encrypted
  * store under its id.
@@ -23,7 +35,7 @@ class DestinationStore(
     private val prefs: SharedPreferences,
     private val secrets: SharedPreferences,
     private val secretsUsable: () -> Boolean
-) {
+) : IntegrationMemory {
 
     /** The keys of one section: the list, and the keys of 1.27.0 it is derived from until then. */
     data class Keys(
@@ -89,6 +101,7 @@ class DestinationStore(
         if (!canWrite(source, destinations)) return false
         val keys = keysOf(source)
         val previous = storedEntries(keys)
+        val before = read(source)
         val legacy = Destinations.legacy(destinations, sectionSecret(source))
         val sealed = secrets.edit().apply {
             for (destination in destinations) {
@@ -113,7 +126,36 @@ class DestinationStore(
         if (orphans.isNotEmpty()) {
             secrets.edit().apply { orphans.forEach { remove(secretKey(it)); remove(headersKey(it)) } }.apply()
         }
+        forgetIntegrations(before, read(source))
         return true
+    }
+
+    override fun knows(destination: Destination): Boolean = destination.id in integrationIds()
+
+    /**
+     * Remembers every stored destination, in both sections, with the address and the secret of
+     * [destination]: they are one receiver, and the ping after a pairing goes out for one
+     * section only. None when it was edited or removed while the request was on its way.
+     */
+    override fun remember(destination: Destination) = synchronized(INTEGRATION_LOCK) {
+        val same = LogType.entries.flatMap { read(it) }.filter { it.url == destination.url && it.secret == destination.secret }
+        storeIntegrationIds(integrationIds() + same.map { it.id })
+    }
+
+    /**
+     * Any change to a destination, or removing it, forgets what answered there. That is the way
+     * out for an address that something else than Home Assistant answers now; the next answer of
+     * the integration brings it back.
+     */
+    private fun forgetIntegrations(before: List<Destination>, after: List<Destination>) = synchronized(INTEGRATION_LOCK) {
+        val changed = (before + after).map { it.id }.toSet() - after.filter { it in before }.map { it.id }.toSet()
+        storeIntegrationIds(integrationIds() - changed)
+    }
+
+    private fun integrationIds(): Set<String> = prefs.getStringSet(INTEGRATION_IDS, null).orEmpty().toSet()
+
+    private fun storeIntegrationIds(ids: Set<String>) {
+        if (ids != integrationIds()) prefs.edit().putStringSet(INTEGRATION_IDS, ids).apply()
     }
 
     /**
@@ -186,6 +228,12 @@ class DestinationStore(
     fun legacyHeaders(source: LogType): Map<String, String> = decodeHeaders(secrets.getString(keysOf(source).headers, null))
 
     companion object {
+        /** The ids behind [IntegrationMemory]. What the app found out, not a setting: no settings backup has it. */
+        private const val INTEGRATION_IDS = "integration_destination_ids"
+
+        /** The health and Screen Time syncs can both change the ids at the same moment. */
+        private val INTEGRATION_LOCK = Any()
+
         val HEALTH = Keys(
             list = "health_destinations",
             urls = "health_webhook_urls",
