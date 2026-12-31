@@ -3,6 +3,7 @@ package com.owen282000.lifedashboard
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateRequest
@@ -200,6 +201,29 @@ object ExerciseSupport {
     }
 
     /**
+     * How long the session was going: its duration without the pauses its app wrote as segments.
+     * Null when it wrote none, since a pause may then have gone unrecorded, and when nothing is
+     * left. A rest between sets is part of the workout, as it is in Apple Health's workout time.
+     */
+    internal fun activeSeconds(session: ExerciseData): Long? {
+        var paused = Duration.ZERO
+        var countedTo = session.startTime
+        session.segments
+            .filter { it.type == ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE }
+            .sortedBy { it.startTime }
+            .forEach { pause ->
+                val from = maxOf(pause.startTime, countedTo)
+                val to = minOf(pause.endTime, session.endTime)
+                if (to > from) {
+                    paused += Duration.between(from, to)
+                    countedTo = to
+                }
+            }
+        if (paused.isZero) return null
+        return (session.duration - paused).seconds.takeIf { it > 0 }
+    }
+
+    /**
      * A session as the payload carries it. The arrays are left out when the source app wrote no
      * segments or laps, so such a session reads exactly as before; so is a segment's
      * `repetitions` when it is 0, Health Connect's value for none written.
@@ -213,6 +237,7 @@ object ExerciseSupport {
         put("start_time", session.startTime.toString())
         put("end_time", session.endTime.toString())
         put("duration_seconds", session.duration.seconds)
+        activeSeconds(session)?.let { put("active_duration_seconds", it) }
         session.uuid?.let { put("uuid", it) }
         metadata?.let { put("metadata", it) }
         session.source?.let { put("source", it) }

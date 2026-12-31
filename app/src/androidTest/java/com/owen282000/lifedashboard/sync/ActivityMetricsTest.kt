@@ -3,6 +3,8 @@ package com.owen282000.lifedashboard.sync
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
+import androidx.health.connect.client.records.ExerciseSegment
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.PlannedExerciseSessionRecord
 import androidx.health.connect.client.records.PowerRecord
@@ -12,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.owen282000.lifedashboard.HealthConnectManager
 import com.owen282000.lifedashboard.HealthDataType.CYCLING_PEDALING_CADENCE
 import com.owen282000.lifedashboard.HealthDataType.ELEVATION_GAINED
+import com.owen282000.lifedashboard.HealthDataType.EXERCISE
 import com.owen282000.lifedashboard.HealthDataType.FLOORS_CLIMBED
 import com.owen282000.lifedashboard.HealthDataType.PLANNED_EXERCISE
 import com.owen282000.lifedashboard.HealthDataType.POWER
@@ -158,6 +161,27 @@ class ActivityMetricsTest {
             setOf("power" to powerId, "cycling_pedaling_cadence" to cyclingId, "steps_cadence" to stepsId),
             deletions(mark).toSet()
         )
+    }
+
+    @Test
+    fun aWorkoutWithARecordedPauseGoesOutWithItsActiveDuration() = runBlocking {
+        TestSetup.health(receiver, setOf(EXERCISE))
+        fixture.assertNoForeignRecords(ExerciseSessionRecord::class)
+        val start = ago(90)
+        val pause = ExerciseSegment(start.plusSeconds(100), start.plusSeconds(165), ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE)
+        val (paused) = fixture.insert(fixture.run(start, start.plusSeconds(188), listOf(pause)))
+        val later = start.plusSeconds(600)
+        val (unknown) = fixture.insert(fixture.run(later, later.plusSeconds(188)))
+
+        TestSetup.syncManager().performSync().getOrThrow()
+        val post = receiver.exchanges.last()
+        assertEquals(emptyList<String>(), Schema.errors(post.text))
+        val sent = Conservation.parse(post.text).records("exercise").associateBy { it.getValue("uuid").jsonPrimitive.content }
+        assertEquals(setOf(paused, unknown), sent.keys)
+        assertEquals(188, sent.getValue(paused).getValue("duration_seconds").jsonPrimitive.int)
+        assertEquals(123, sent.getValue(paused).getValue("active_duration_seconds").jsonPrimitive.int)
+        assertEquals(188, sent.getValue(unknown).getValue("duration_seconds").jsonPrimitive.int)
+        assertEquals("no pause recorded, so it is not known", null, sent.getValue(unknown)["active_duration_seconds"])
     }
 
     @Test

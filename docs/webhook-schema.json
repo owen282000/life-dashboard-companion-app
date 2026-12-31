@@ -1,14 +1,14 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://raw.githubusercontent.com/owen282000/life-dashboard-protocol/1.0.0/schema/payload.schema.json",
-  "title": "Life Dashboard Protocol 1.0.0: request body",
-  "description": "Every JSON body a sender POSTs to a receiver under the Life Dashboard Protocol 1.0: health payloads (source health_connect from Android, healthkit_ios from iOS), Screen Time payloads (source screen_time, Android only), test pings (test: true) and heartbeats (a writeback block and no records). One schema validates both apps' payloads; keys only one platform sends say so in their description. A record array is present only when it holds at least one record. Objects are open: a property this schema does not name validates, because a receiver must ignore fields and record types it does not know and a later minor version can add them. The enums list the values version 1.0 knows. The descriptions are informative: they give type, unit and platform, and spec/ in https://github.com/owen282000/life-dashboard-protocol decides, in particular spec/payload.md and spec/behaviour.md.",
+  "$id": "https://raw.githubusercontent.com/owen282000/life-dashboard-protocol/1.5.0/schema/payload.schema.json",
+  "title": "Life Dashboard Protocol 1.5.0: request body",
+  "description": "Every JSON body a sender POSTs to a receiver under the Life Dashboard Protocol 1.x: health payloads (source health_connect from Android, healthkit_ios from iOS, or another sender's own value), Screen Time payloads (source screen_time), test pings (test: true) and heartbeats (a writeback block and no records). One schema validates both apps' payloads; keys only one platform sends say so in their description. A record array is present only when it holds at least one record. Objects are open: a property this schema does not name validates, because a receiver must ignore fields and record types it does not know and a later minor version can add them. The enums list the values this version knows. The numeric ranges (minimum, maximum, exclusiveMinimum) are plausible ranges, taken from the ranges Health Connect documents as valid: a value outside one is almost always a wrong unit, and a receiver logs it and does not refuse the payload for it. Every time has the one form of spec/payload.md, Times: RFC 3339 with Z or an offset and at most 9 digits in a fraction; format date-time checks that form, except the length of the fraction. A schema cannot see a member name that stands twice in one object, which no sender writes and a receiver refuses (spec/transport.md, Parsing the body): a parser has dropped one of the two before a validator runs. The descriptions are informative: they give type, unit and platform, and spec/ in https://github.com/owen282000/life-dashboard-protocol decides, in particular spec/payload.md and spec/behaviour.md.",
   "type": "object",
   "properties": {
     "timestamp": {
       "type": "string",
       "format": "date-time",
-      "description": "When the payload was built, in UTC"
+      "description": "When the payload was built, in UTC, on the phone's clock. Receivers order payloads by it where sequence cannot, so it follows spec/payload.md, Times, to the letter. A receiver takes the earlier of it and its own clock at arrival, the effective time of spec/behaviour.md."
     },
     "timezone": {
       "type": "string",
@@ -19,12 +19,9 @@
       "description": "The sending app's version, such as \"1.36.0\""
     },
     "source": {
-      "enum": [
-        "health_connect",
-        "healthkit_ios",
-        "screen_time"
-      ],
-      "description": "What kind of payload this is and which app built it: health_connect (Android, health data), healthkit_ios (iOS, health data) or screen_time (Android, screen time). A test ping names the section it tests."
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]{1,63}$",
+      "description": "What kind of payload this is and which sender built it. screen_time is a Screen Time payload; every other value is a health payload. The Life Dashboard apps send health_connect (Android, health data), healthkit_ios (iOS, health data) and screen_time (Android, screen time). A sender that is not a Life Dashboard app sends a lowercase identifier of its own, which should start with a name it controls, such as com.example.healthapp. Not an enum: a receiver must not reject a value it does not know. A test ping names the section it tests. See spec/payload.md, The source field."
     },
     "protocol": {
       "type": "string",
@@ -37,7 +34,9 @@
     },
     "sequence": {
       "type": "integer",
-      "description": "A counter per install that only goes up, taken when the payload is built and kept while it waits to be sent again. On Android health_connect and screen_time share the counter. It can start again from a low value after the app is reinstalled or its data cleared. Absent on test pings and heartbeats and on payloads of Android before 1.18.0 (Screen Time 1.21.0) and iOS before 1.6.0. How a receiver uses it: spec/behaviour.md, Sequence and ordering."
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "A counter per install that only goes up, a whole number from 0 to 9007199254740991 (2^53 - 1) written in digits only, taken when the payload is built and kept while it waits to be sent again. On Android health_connect and screen_time share the counter. It can start again from a low value after the app is reinstalled or its data cleared, which makes it another install; each install sends to an address of its own. Absent on test pings and heartbeats and on payloads of Android before 1.18.0 (Screen Time 1.21.0) and iOS before 1.6.0. How a receiver uses it: spec/behaviour.md, Sequence and ordering."
     },
     "deleted_records": {
       "type": "array",
@@ -317,7 +316,8 @@
             "type": "object",
             "properties": {
               "count": {
-                "type": "integer"
+                "type": "integer",
+                "minimum": 0
               },
               "start_time": {
                 "type": "string",
@@ -360,10 +360,12 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "total": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "sources": {
                 "type": "array",
@@ -399,7 +401,8 @@
             "description": "End of the session; its start is session_end_time minus duration_seconds"
           },
           "duration_seconds": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
           },
           "stages": {
             "type": "array",
@@ -419,7 +422,8 @@
                   "format": "date-time"
                 },
                 "duration_seconds": {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": 0
                 },
                 "uuid": {
                   "type": "string",
@@ -467,7 +471,10 @@
             "type": "object",
             "properties": {
               "bpm": {
-                "type": "integer"
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 300,
+                "description": "Beats per minute, 1 to 300."
               },
               "time": {
                 "type": "string",
@@ -505,16 +512,23 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "avg": {
-                "type": "number"
+                "type": "number",
+                "minimum": 1,
+                "maximum": 300
               },
               "min": {
-                "type": "number"
+                "type": "number",
+                "minimum": 1,
+                "maximum": 300
               },
               "max": {
-                "type": "number"
+                "type": "number",
+                "minimum": 1,
+                "maximum": 300
               },
               "sources": {
                 "type": "array",
@@ -550,7 +564,8 @@
             "type": "object",
             "properties": {
               "meters": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "start_time": {
                 "type": "string",
@@ -593,10 +608,12 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "total": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "sources": {
                 "type": "array",
@@ -631,6 +648,7 @@
             "properties": {
               "meters_per_second": {
                 "type": "number",
+                "minimum": 0,
                 "description": "Speed in metres per second, one sample of a Health Connect SpeedRecord"
               },
               "time": {
@@ -669,16 +687,20 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "avg": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "min": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "max": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "sources": {
                 "type": "array",
@@ -716,6 +738,7 @@
             "properties": {
               "floors": {
                 "type": "number",
+                "minimum": 0,
                 "description": "Floors climbed between start_time and end_time. A decimal number: Health Connect and HealthKit both hold it as one."
               },
               "start_time": {
@@ -759,10 +782,12 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "total": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "sources": {
                 "type": "array",
@@ -840,6 +865,7 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "total": {
@@ -879,6 +905,7 @@
             "properties": {
               "count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Wheelchair pushes between start_time and end_time"
               },
               "start_time": {
@@ -922,10 +949,12 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "total": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "sources": {
                 "type": "array",
@@ -961,6 +990,7 @@
             "properties": {
               "watts": {
                 "type": "number",
+                "minimum": 0,
                 "description": "Power in watts, one sample of a Health Connect PowerRecord"
               },
               "time": {
@@ -999,16 +1029,20 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "avg": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "min": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "max": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "sources": {
                 "type": "array",
@@ -1046,6 +1080,7 @@
             "properties": {
               "rpm": {
                 "type": "number",
+                "minimum": 0,
                 "description": "Pedalling cadence in revolutions per minute, one sample of a Health Connect CyclingPedalingCadenceRecord"
               },
               "time": {
@@ -1084,16 +1119,20 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "avg": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "min": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "max": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "sources": {
                 "type": "array",
@@ -1131,6 +1170,7 @@
             "properties": {
               "steps_per_minute": {
                 "type": "number",
+                "minimum": 0,
                 "description": "Step cadence in steps per minute, one sample of a Health Connect StepsCadenceRecord"
               },
               "time": {
@@ -1169,16 +1209,20 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "avg": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "min": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "max": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "sources": {
                 "type": "array",
@@ -1215,7 +1259,8 @@
             "type": "object",
             "properties": {
               "calories": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "start_time": {
                 "type": "string",
@@ -1258,10 +1303,12 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "total": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "sources": {
                 "type": "array",
@@ -1295,7 +1342,8 @@
             "type": "object",
             "properties": {
               "calories": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "start_time": {
                 "type": "string",
@@ -1338,10 +1386,12 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "total": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0
               },
               "sources": {
                 "type": "array",
@@ -1372,7 +1422,10 @@
         "type": "object",
         "properties": {
           "kilograms": {
-            "type": "number"
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000,
+            "description": "Kilograms, above 0 and up to 1000."
           },
           "time": {
             "type": "string",
@@ -1403,7 +1456,10 @@
         "type": "object",
         "properties": {
           "meters": {
-            "type": "number"
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 3,
+            "description": "Meters, above 0 and up to 3."
           },
           "time": {
             "type": "string",
@@ -1434,10 +1490,38 @@
         "type": "object",
         "properties": {
           "systolic": {
-            "type": "number"
+            "type": "number",
+            "minimum": 20,
+            "maximum": 300,
+            "description": "mmHg, 20 to 300."
           },
           "diastolic": {
-            "type": "number"
+            "type": "number",
+            "minimum": 10,
+            "maximum": 300,
+            "description": "mmHg, 10 to 300."
+          },
+          "body_position": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "standing_up",
+              "sitting_down",
+              "lying_down",
+              "reclining"
+            ],
+            "description": "The user's body position during the reading. Health Connect: BloodPressureRecord.bodyPosition. Apple Health has no such field. Optional; not sent by Android 1.36.0 or iOS 1.16.0. Absent and unknown mean the same."
+          },
+          "measurement_location": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "left_wrist",
+              "right_wrist",
+              "left_upper_arm",
+              "right_upper_arm"
+            ],
+            "description": "The arm and the part of it where the reading was taken. Health Connect: BloodPressureRecord.measurementLocation. Apple Health has no such field. Optional; not sent by Android 1.36.0 or iOS 1.16.0. Absent and unknown mean the same."
           },
           "time": {
             "type": "string",
@@ -1469,7 +1553,32 @@
         "type": "object",
         "properties": {
           "mmol_per_liter": {
-            "type": "number"
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 50,
+            "description": "mmol/L, above 0 and up to 50. A value in mg/dL falls outside."
+          },
+          "relation_to_meal": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "general",
+              "fasting",
+              "before_meal",
+              "after_meal"
+            ],
+            "description": "When the reading was taken relative to a meal. Health Connect: BloodGlucoseRecord.relationToMeal. Apple Health: HKMetadataKeyBloodGlucoseMealTime, where preprandial is before_meal and postprandial is after_meal. Optional; not sent by Android 1.36.0 or iOS 1.16.0. Absent and unknown mean the same."
+          },
+          "meal_type": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "description": "The meal the reading relates to, with the values of nutrition.meal_type. Health Connect: BloodGlucoseRecord.mealType. Apple Health has no such field. Optional; not sent by Android 1.36.0 or iOS 1.16.0. Absent and unknown mean the same."
           },
           "time": {
             "type": "string",
@@ -1503,7 +1612,10 @@
             "type": "object",
             "properties": {
               "percentage": {
-                "type": "number"
+                "type": "number",
+                "exclusiveMinimum": 1,
+                "maximum": 100,
+                "description": "Oxygen saturation as a percentage, not a fraction: 97.0, never 0.97. A value of 1 or less is a fraction that was not multiplied by 100."
               },
               "time": {
                 "type": "string",
@@ -1541,16 +1653,23 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "avg": {
-                "type": "number"
+                "type": "number",
+                "exclusiveMinimum": 1,
+                "maximum": 100
               },
               "min": {
-                "type": "number"
+                "type": "number",
+                "exclusiveMinimum": 1,
+                "maximum": 100
               },
               "max": {
-                "type": "number"
+                "type": "number",
+                "exclusiveMinimum": 1,
+                "maximum": 100
               },
               "sources": {
                 "type": "array",
@@ -1583,7 +1702,10 @@
         "type": "object",
         "properties": {
           "celsius": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Degrees Celsius, 0 to 100."
           },
           "time": {
             "type": "string",
@@ -1617,7 +1739,10 @@
             "type": "object",
             "properties": {
               "rate": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Breaths per minute, 0 to 1000."
               },
               "time": {
                 "type": "string",
@@ -1655,16 +1780,23 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "avg": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               },
               "min": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               },
               "max": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               },
               "sources": {
                 "type": "array",
@@ -1697,7 +1829,10 @@
         "type": "object",
         "properties": {
           "bpm": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300,
+            "description": "Beats per minute, 1 to 300."
           },
           "time": {
             "type": "string",
@@ -1729,11 +1864,11 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "Android: Health Connect's ExerciseSessionRecord exercise type constant as a decimal string, such as \"56\" (running) or \"79\" (walking). iOS: the HealthKit activity in snake_case, such as \"running\". Every value: spec/exercise-types.md."
+            "description": "The activity. Android: Health Connect's ExerciseSessionRecord exercise type constant as a decimal string, such as \"56\" (running) or \"79\" (walking). iOS: the HealthKit activity in snake_case, such as \"running\". A sender with a source of its own: a canonical name from spec/exercise-types.md, such as \"running\", and other_workout when none fits. Every value and its one meaning: spec/exercise-types.md."
           },
           "name": {
             "type": "string",
-            "description": "Android: Health Connect's name for the exercise type constant in lower case, such as \"running\" (56) or \"high_intensity_interval_training\" (36). Left out for a type from a newer Health Connect than the app knows."
+            "description": "The canonical name of the activity, see spec/exercise-types.md. Android: Health Connect's name for the exercise type constant in lower case, such as \"running\" (56) or \"high_intensity_interval_training\" (36); left out for a type from a newer Health Connect than the app knows. iOS sends none. A sender with a source of its own may send it, with the same value as type."
           },
           "title": {
             "type": "string",
@@ -1748,7 +1883,13 @@
             "format": "date-time"
           },
           "duration_seconds": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
+          },
+          "active_duration_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How long the session was going, in seconds: duration_seconds without the time it was paused, never more than duration_seconds. A rest between sets is not a pause. Android: only when the app that wrote the session recorded pauses in it. iOS: HealthKit's own duration of the workout. Left out when it is not known; never 0."
           },
           "source": {
             "type": "string",
@@ -1819,6 +1960,7 @@
                 },
                 "meters": {
                   "type": "number",
+                  "minimum": 0,
                   "description": "The lap's length; left out when the app wrote none."
                 }
               },
@@ -1846,11 +1988,11 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "Health Connect's exercise type constant as a decimal string, the same numbers an exercise session carries, such as \"56\" (running)."
+            "description": "Health Connect's exercise type constant as a decimal string, the same numbers an exercise session carries, such as \"56\" (running). A sender with a source of its own: a canonical name from spec/exercise-types.md."
           },
           "name": {
             "type": "string",
-            "description": "Health Connect's name for the exercise type constant in lower case, as in exercise. Left out for a type from a newer Health Connect than the app knows."
+            "description": "The canonical name of the activity, as in exercise. Left out for a type from a newer Health Connect than the app knows."
           },
           "title": {
             "type": "string",
@@ -1869,7 +2011,8 @@
             "format": "date-time"
           },
           "duration_seconds": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
           },
           "has_explicit_time": {
             "type": "boolean",
@@ -2057,7 +2200,10 @@
         "type": "object",
         "properties": {
           "liters": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Liters, 0 to 100."
           },
           "start_time": {
             "type": "string",
@@ -2093,16 +2239,20 @@
         "type": "object",
         "properties": {
           "calories": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "protein_grams": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "carbs_grams": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "fat_grams": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "name": {
             "type": "string",
@@ -2356,7 +2506,8 @@
             "format": "date-time"
           },
           "duration_seconds": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
           },
           "source": {
             "type": "string",
@@ -2383,7 +2534,10 @@
         "type": "object",
         "properties": {
           "percentage": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Body fat as a percentage of body mass, 0 to 100."
           },
           "time": {
             "type": "string",
@@ -2414,7 +2568,10 @@
         "type": "object",
         "properties": {
           "kilograms": {
-            "type": "number"
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000,
+            "description": "Kilograms, above 0 and up to 1000."
           },
           "time": {
             "type": "string",
@@ -2445,7 +2602,10 @@
         "type": "object",
         "properties": {
           "kilograms": {
-            "type": "number"
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000,
+            "description": "Kilograms, above 0 and up to 1000."
           },
           "time": {
             "type": "string",
@@ -2477,7 +2637,10 @@
         "type": "object",
         "properties": {
           "kilograms": {
-            "type": "number"
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000,
+            "description": "Kilograms, above 0 and up to 1000."
           },
           "time": {
             "type": "string",
@@ -2512,7 +2675,17 @@
             "type": "object",
             "properties": {
               "heart_rate_variability_millis": {
-                "type": "number"
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Heart rate variability in milliseconds: RMSSD from Health Connect, SDNN from Apple Health, see method. Health Connect holds an RMSSD from 1 to 200; an SDNN can be higher."
+              },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "rmssd",
+                  "sdnn"
+                ],
+                "description": "Which measure heart_rate_variability_millis holds: rmssd (root mean square of successive differences, what Health Connect stores) or sdnn (standard deviation of the intervals between normal heartbeats, what Apple Health stores). Optional; not sent by Android 1.36.0 or iOS 1.16.0. Without it the method follows the payload's source: health_connect is RMSSD, healthkit_ios is SDNN, any other source unknown. The two are not the same number and do not belong in one series."
               },
               "time": {
                 "type": "string",
@@ -2550,16 +2723,28 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "avg": {
-                "type": "number"
+                "type": "number",
+                "exclusiveMinimum": 0
               },
               "min": {
-                "type": "number"
+                "type": "number",
+                "exclusiveMinimum": 0
               },
               "max": {
-                "type": "number"
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "rmssd",
+                  "sdnn"
+                ],
+                "description": "Which measure the bucket holds, as on a record: the one method of every value that went into it. Optional, from version 1.3; not sent by Android 1.36.0 or iOS 1.16.0. Without it the method follows the payload's source, as for a record. A bucket never mixes the two."
               },
               "sources": {
                 "type": "array",
@@ -2660,7 +2845,10 @@
         "type": "object",
         "properties": {
           "kilocalories_per_day": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "kcal per day, 0 to 10000."
           },
           "time": {
             "type": "string",
@@ -2686,13 +2874,78 @@
       },
       "description": "Android only. Basal metabolic rate."
     },
+    "body_mass_index": {
+      "type": "array",
+      "description": "iOS only, from the iPhone app 1.16.0 (specification 1.1). One record per body mass index sample.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kilograms_per_square_meter": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Body mass index in kg/m2, as Apple Health stores it (HKQuantityTypeIdentifierBodyMassIndex)"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "Name of the app or device that wrote the sample to Apple Health"
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The HealthKit sample's UUID, the key to deduplicate on"
+          }
+        },
+        "required": [
+          "kilograms_per_square_meter",
+          "time"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "waist_circumference": {
+      "type": "array",
+      "description": "iOS only, from the iPhone app 1.16.0 (specification 1.1). One record per waist circumference sample.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "meters": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Waist circumference in meters (HKQuantityTypeIdentifierWaistCircumference)"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "Name of the app or device that wrote the sample to Apple Health"
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The HealthKit sample's UUID, the key to deduplicate on"
+          }
+        },
+        "required": [
+          "meters",
+          "time"
+        ],
+        "additionalProperties": true
+      }
+    },
     "vo2_max": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
           "vo2_ml_per_min_per_kg": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "mL per minute per kg, 0 to 100."
           },
           "time": {
             "type": "string",
@@ -2729,7 +2982,9 @@
                 "type": "number"
               },
               "baseline_celsius": {
-                "type": "number"
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
               },
               "time": {
                 "type": "string",
@@ -2767,6 +3022,7 @@
               },
               "sample_count": {
                 "type": "integer",
+                "minimum": 0,
                 "description": "Records that went into this window, so a receiver can tell a sparse bucket from a full one"
               },
               "avg": {
@@ -2810,7 +3066,10 @@
         "type": "object",
         "properties": {
           "celsius": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Degrees Celsius, 0 to 100."
           },
           "time": {
             "type": "string",
@@ -3280,6 +3539,8 @@
         "properties": {
           "celsius": {
             "type": "number",
+            "minimum": 0,
+            "maximum": 100,
             "description": "Temperature at the wrist over a night, rounded to 2 decimals. The temperature itself, not a change against a baseline."
           },
           "start_time": {
@@ -3363,10 +3624,12 @@
           },
           "total_screen_time_minutes": {
             "type": "integer",
+            "minimum": 0,
             "description": "Every app's foreground minutes, including apps an app filter leaves out"
           },
           "filtered_screen_time_minutes": {
             "type": "integer",
+            "minimum": 0,
             "description": "The minutes of the apps in this day's apps array; only when an app filter is on (app_filter)"
           },
           "apps": {
@@ -3384,6 +3647,7 @@
                 },
                 "minutes": {
                   "type": "integer",
+                  "minimum": 0,
                   "description": "Foreground minutes that day"
                 },
                 "last_used": {
@@ -3433,6 +3697,7 @@
                       },
                       "minutes": {
                         "type": "number",
+                        "minimum": 0,
                         "description": "Foreground minutes in the quarter, one decimal"
                       }
                     },
@@ -3473,22 +3738,27 @@
           },
           "steps": {
             "type": "integer",
+            "minimum": 0,
             "description": "Steps in the day"
           },
           "distance_meters": {
             "type": "number",
+            "minimum": 0,
             "description": "Distance in the day, in meters"
           },
           "active_calories": {
             "type": "number",
+            "minimum": 0,
             "description": "Active energy in the day, in kcal"
           },
           "total_calories": {
             "type": "number",
+            "minimum": 0,
             "description": "Total energy in the day, in kcal. On iOS resting plus active energy, only sent on days with resting energy."
           },
           "floors_climbed": {
             "type": "number",
+            "minimum": 0,
             "description": "Floors climbed in the day. From an iPhone the day's flights climbed, a whole number."
           },
           "elevation_gained_meters": {
@@ -3497,6 +3767,7 @@
           },
           "wheelchair_pushes": {
             "type": "integer",
+            "minimum": 0,
             "description": "Android only: wheelchair pushes in the day"
           },
           "time_in_daylight_minutes": {

@@ -86,9 +86,9 @@ class HcFixture(private val context: Context) {
 
     fun bodyFat(percentage: Double, time: Instant): BodyFatRecord = BodyFatRecord(time, offset(time), Percentage(percentage), meta())
 
-    fun run(start: Instant, end: Instant): ExerciseSessionRecord = ExerciseSessionRecord(
+    fun run(start: Instant, end: Instant, segments: List<ExerciseSegment> = emptyList()): ExerciseSessionRecord = ExerciseSessionRecord(
         startTime = start, startZoneOffset = offset(start), endTime = end, endZoneOffset = offset(end),
-        metadata = meta(), exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, title = "LdSuite run"
+        metadata = meta(), exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, title = "LdSuite run", segments = segments
     )
 
     fun heartRate(samples: List<Pair<Instant, Long>>): HeartRateRecord = HeartRateRecord(

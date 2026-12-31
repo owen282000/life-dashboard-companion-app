@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- A workout with pauses carries `active_duration_seconds`, its duration without them, next to `duration_seconds`, which stays as it was with the pauses in it. It is only there when the app that recorded the workout writes its pauses to Health Connect; otherwise it is left out. Asked for by @torben-j in [#316](https://github.com/owen282000/life-dashboard-companion-app/issues/316). See [webhook.md](docs/webhook.md)
+
 ## [1.36.3] - 2026-12-30
 
 ### Fixed
