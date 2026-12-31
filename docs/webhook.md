@@ -321,7 +321,7 @@ One table per group. Interval types carry `start_time` and `end_time`; instant t
 | `power` | `watts` number | instant, one object per sample | average |
 | `cycling_pedaling_cadence` | `rpm` number | instant, one object per sample | average |
 | `steps_cadence` | `steps_per_minute` number | instant, one object per sample | average |
-| `exercise` | `type` string, `duration_seconds` integer, optional `kcal` and `meters` numbers, optional `segments` and `laps` arrays | interval | no |
+| `exercise` | `type` string, `duration_seconds` integer, optional `active_duration_seconds` integer, optional `kcal` and `meters` numbers, optional `segments` and `laps` arrays | interval | no |
 | `planned_exercise` | `type` string, `duration_seconds` integer, `has_explicit_time` boolean, optional `blocks` array | interval | no |
 
 ```json
@@ -384,6 +384,8 @@ One object per sample of a power record, like speed, with `<record id>#<epoch mi
 `steps_per_minute` is the cadence while walking or running, one object per sample. It is read with the permission for steps.
 
 `exercise.type` is Health Connect's exercise type constant as a string of digits: `"56"` is running, `"79"` walking. The full list is in [`ExerciseSessionRecord`](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/ExerciseSessionRecord). Next to it, `name` is Health Connect's own name for that constant in lower case, such as `"running"`, `"strength_training"` or `"high_intensity_interval_training"`, so a receiver needs no lookup table; a type from a newer Health Connect than the app knows keeps its number and gets no `name`. `title` is what the user or the recording app called the session, such as `"Leg day"`, and is left out when it wrote none. The iOS app sends a name in `type` itself, such as `"running"`, from HealthKit's list, so the two apps' names do not always match.
+
+`duration_seconds` is `end_time` minus `start_time`, pauses included. `active_duration_seconds` is the same without the pauses, and is only there when the app that recorded the workout wrote them to Health Connect, as segments of type `"39"`. Many apps write none, and then the app cannot tell whether there was a pause, so the field is left out instead of repeating `duration_seconds`. A rest between sets, type `"44"`, counts as part of the workout. The iOS app sends the workout time Apple Health gives under the same key.
 
 `kcal` and `meters` are the session's active calories and distance: what Health Connect totals between `start_time` and `end_time` from the app that wrote the session, the one in `source`. Other apps are left out, so a phone and a watch that both counted the same run do not add up. Each is its own optional field. `kcal` is sent only while **Active calories** is switched on under **What to send** and the app has permission to read it, and `meters` only while **Distance** is switched on with its permission: a type you switched off stays out of the workouts too. A field is also left out when that app recorded none in the session. A total of 0 is left out as well, so the fields are always above 0 when present and a missing field never means a measured 0. `kcal` is rounded to 2 decimals and `meters` to 3. A receiver that does not know the fields can ignore them. An app that writes a workout's energy only as total calories gives the session no `kcal`.
 

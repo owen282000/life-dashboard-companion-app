@@ -118,6 +118,58 @@ class ExercisePayloadTest {
         assertFalse("no laps were written", "laps" in obj)
     }
 
+    private fun activeSeconds(vararg segments: ExerciseSegment): Int? {
+        val record = ExerciseSessionRecord(
+            startTime = start,
+            startZoneOffset = ZoneOffset.UTC,
+            endTime = minutes(40),
+            endZoneOffset = ZoneOffset.UTC,
+            metadata = Metadata.manualEntry(phone),
+            exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
+            segments = segments.toList()
+        )
+        val obj = json(record.toExerciseData())
+        assertEquals("the pauses stay in", 2400, obj.getValue("duration_seconds").jsonPrimitive.int)
+        return obj["active_duration_seconds"]?.jsonPrimitive?.int
+    }
+
+    private fun pause(from: Long, to: Long) =
+        ExerciseSegment(minutes(from), minutes(to), ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE)
+
+    @Test
+    fun aPausedSessionCarriesItsActiveDuration() {
+        assertEquals(2100, activeSeconds(pause(10, 15)))
+        assertEquals("every pause counts", 1980, activeSeconds(pause(5, 7), pause(20, 25)))
+        assertEquals("a pause up to the end", 1800, activeSeconds(pause(30, 40)))
+    }
+
+    @Test
+    fun withoutARecordedPauseTheActiveDurationIsUnknown() {
+        assertEquals("no segments", null, activeSeconds())
+        val run = ExerciseSegment(start, minutes(40), ExerciseSegment.EXERCISE_SEGMENT_TYPE_RUNNING)
+        assertEquals("segments, but no pause", null, activeSeconds(run))
+        val rest = ExerciseSegment(minutes(1), minutes(4), ExerciseSegment.EXERCISE_SEGMENT_TYPE_REST)
+        assertEquals("a rest is no pause", null, activeSeconds(rest))
+        assertEquals("a rest is not taken off", 2100, activeSeconds(rest, pause(10, 15)))
+        assertEquals("nothing left is not sent as 0", null, activeSeconds(pause(0, 40)))
+    }
+
+    @Test
+    fun pausesThatOverlapOrPassTheSessionCountOnce() {
+        // Health Connect refuses such segments when an app writes them, so this is the plain data.
+        val type = ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE
+        fun active(vararg pauses: Pair<Long, Long>) = ExerciseSupport.activeSeconds(
+            ExerciseData(
+                "56", start, minutes(40), Duration.ofMinutes(40),
+                segments = pauses.map { (from, to) -> ExerciseSegmentData(type, minutes(from), minutes(to), 0) }
+            )
+        )
+        assertEquals(1800L, active(12L to 20L, 10L to 15L))
+        assertEquals(1800L, active(10L to 20L, 12L to 15L))
+        assertEquals(2100L, active(-5L to 2L, 37L to 50L))
+        assertEquals(null, active(50L to 60L))
+    }
+
     @Test
     fun aSwimCarriesItsLapsInMeters() {
         val record = ExerciseSessionRecord(
@@ -171,6 +223,7 @@ class ExercisePayloadTest {
         assertEquals(ExerciseSupport.SEGMENT_KEYS.toSet(), itemKeys("segments"))
         assertTrue("schema missing name", "name" in exercise)
         assertTrue("schema missing title", "title" in exercise)
+        assertTrue("schema missing active_duration_seconds", "active_duration_seconds" in exercise)
         assertEquals(ExerciseSupport.LAP_KEYS.toSet(), itemKeys("laps"))
     }
 }
